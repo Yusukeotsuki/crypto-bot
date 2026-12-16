@@ -1,0 +1,62 @@
+# シグナルの定義。機械的に毎時判定され、当たったときだけ Claude が起動される。
+#
+# 編集のしかた
+#   止める   : enabled = false にする
+#   変える   : 数字を書き換える
+#   増やす   : [[signal]] のかたまりを足す（id は重複させない）。同じ type を条件違いで何本でも置ける
+#   消す     : かたまりごと削除する
+# type はコード（cbot/signals.py）にある計算方法の名前。新しい type が要るときはコードに足す。
+# cooldown_hours は、同じ銘柄で同じシグナルを再び出すまでの時間。
+
+[[signal]]
+id = "breakout_high"
+label = "高値更新"
+type = "level_break"
+enabled = true
+side = "high"           # 過去 lookback_days 日の高値を、1時間足の終値が上回った
+lookback_days = 20
+cooldown_hours = 24
+
+[[signal]]
+id = "breakout_low"
+label = "安値更新"
+type = "level_break"
+enabled = true
+side = "low"
+lookback_days = 20
+cooldown_hours = 24
+
+[[signal]]
+id = "volume_surge"
+label = "出来高急増"
+type = "volume_surge"
+enabled = true
+volume_multiple = 3.0   # 1時間の出来高が、直近 avg_days 日の平均の何倍か
+move_multiple = 1.5     # 同じ1時間の値動きが、普段の何倍か
+avg_days = 7
+cooldown_hours = 24
+
+[[signal]]
+id = "sharp_move"
+label = "急騰・急落"
+type = "sharp_move"
+enabled = true
+hours = 4               # この時間での値動きが
+atr_multiple = 1.0      # 普段の1日の値幅（ATR）の何倍を超えたか
+cooldown_hours = 24
+
+[[signal]]
+id = "trend_cross"
+label = "流れの転換"
+type = "ma_cross"
+enabled = true
+ma_days = 50            # 日足の終値がこの日数の平均をまたいだ
+cooldown_hours = 24
+
+[[signal]]
+id = "position_milestone"
+label = "保有中の節目"
+type = "position_event"
+enabled = true
+r_multiple = 2.0        # 含み益が、最初の損切り幅の何倍に届いたか
+cooldown_hours = 100000 # 1つの保有につき1回だけ

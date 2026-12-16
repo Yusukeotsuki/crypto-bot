@@ -1,0 +1,191 @@
+"""コマンド。
+
+  python -m cbot tick     毎時の処理：データ取得 → 損切りの執行 → 判断の適用 → シグナル判定 → 記録
+  python -m cbot apply    判断ファイルが届いたときの処理：判断の適用だけを行う
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import time
+from pathlib import Path
+
+from . import baseline, status
+from .account import Account
+from .bitbank import Bitbank, fetch_market
+from .decisions import apply_pending, recent
+from .market import build
+from .signals import evaluate
+from .util import H, fmt_jst, iso_jst, load_toml, parse_iso_ms, read_json, write_json
+
+ACCOUNT, BASELINE, META = "state/account.json", "state/baseline.json", "state/meta.json"
+PENDING, LOG, SNAPSHOT = "signals/pending.json", "signals/log.jsonl", "data/snapshot.json"
+SIGNAL_TTL_H = 3
+
+
+def _load_log(n: int = 30) -> list[dict]:
+    p = Path(LOG)
+    if not p.exists():
+        return []
+    return [json.loads(line) for line in p.read_text(encoding="utf-8").splitlines()[-n:] if line.strip()]
+
+
+def _outputs(**kv) -> None:
+    path = os.environ.get("GITHUB_OUTPUT")
+    if path:
+        with open(path, "a", encoding="utf-8") as f:
+            for k, v in kv.items():
+                f.write(f"{k}={'true' if v is True else 'false' if v is False else v}\n")
+
+
+def _account_view(a: Account, tickers: dict) -> dict:
+    eq = a.equity(tickers)
+    exp = a.exposure(tickers)
+    positions = []
+    for pair, p in a.positions.items():
+        t = tickers.get(pair)
+        now = (t["bid"] if p["side"] == "long" else t["ask"]) if t else p["entry"]
+        pnl = p["qty"] * ((now - p["entry_net"]) if p["side"] == "long" else (p["entry_net"] - now))
+        gain = (now - p["entry"]) * (1 if p["side"] == "long" else -1)
+        positions.append({"pair": pair, "side": p["side"], "qty": p["qty"], "entry": p["entry"], "now": now,
+                          "unrealized_pnl": round(pnl), "stop": p["stop"], "take_profit": p.get("take_profit"),
+                          "gain_in_r": round(gain / p["risk_per_unit"], 2) if p["risk_per_unit"] else None,
+                          "opened_at": p["opened_at"], "reason": p.get("reason")})
+    return {"equity": round(eq), "cash": round(a.s["cash"]), "start_equity": a.s["start_equity"],
+            "return_pct": round((eq / a.s["start_equity"] - 1) * 100, 2),
+            "drawdown_pct": round(a.drawdown_pct(eq), 2), "halted": a.halted,
+            "long_exposure": round(exp["long"]), "short_exposure": round(exp["short"]),
+            "positions": positions, "recent_trades": a.s["trades"][-10:]}
+
+
+def _snapshot(market: dict, tickers: dict, acct: Account, base: Account, pending: list, cfg: dict,
+              now_ms: int) -> dict:
+    pairs = {}
+    for pair, m in market.items():
+        pairs[pair] = {
+            **m["ind"],
+            "short_allowed": pair in cfg["universe"].get("short_allowed", []),
+            "daily_bars": [[iso_jst(b[5])[:10], b[0], b[1], b[2], b[3], round(b[4], 4)] for b in m["daily"][-60:]],
+            "hourly_bars": [[iso_jst(b[5])[:16], b[0], b[1], b[2], b[3], round(b[4], 4)] for b in m["hourly"][-72:]],
+        }
+    btc0, btc = acct.s.get("start_btc_price"), tickers.get("btc_jpy", {}).get("last")
+    return {
+        "time": iso_jst(now_ms),
+        "note": "足は [開始時刻, 始値, 高値, 安値, 終値, 出来高]。完成した足だけを含む。時刻は日本時間。",
+        "pending_signals": pending,
+        "account": _account_view(acct, tickers),
+        "baseline_return_pct": round((base.equity(tickers) / base.s["start_equity"] - 1) * 100, 2),
+        "btc_hold_return_pct": round((btc / btc0 - 1) * 100, 2) if btc0 and btc else None,
+        "limits": cfg["limits"], "costs": cfg["costs"],
+        "recent_decisions": recent(n=5),
+        "pairs": pairs,
+    }
+
+
+def _payload(fired: list[dict], now_ms: int) -> str:
+    lines = [f"シグナルが出ました（{fmt_jst(now_ms)} 日本時間）。全データはリポジトリの data/snapshot.json にあります。"]
+    for s in fired:
+        d = {"up": "上", "down": "下"}.get(s.get("direction"), "なし")
+        facts = "、".join(f"{k}={v}" for k, v in s["facts"].items())
+        hold = f"、保有中（{s['holding']}）" if s.get("holding") else ""
+        lines.append(f"- {s['pair']} / {s['label']} / 向き: {d}{hold} / {facts} / key={s['key']}")
+    return "\n".join(lines)
+
+
+def cmd_tick(args) -> None:
+    cfg, defs = load_toml("config.toml"), load_toml("signals.toml").get("signal", [])
+    now_ms = int(time.time() * 1000)
+    held = set((read_json(ACCOUNT) or {}).get("positions", {})) | set((read_json(BASELINE) or {}).get("positions", {}))
+    fetched = fetch_market(Bitbank(), cfg, now_ms, tuple(sorted(held)))
+    tickers, market = fetched["tickers"], build(fetched, cfg, now_ms)
+    turnover = {p: m["ind"]["turnover_24h_jpy"] for p, m in market.items()}
+    btc = tickers["btc_jpy"]["last"]
+    first_run = not Path(ACCOUNT).exists()
+    acct, base = Account.load(ACCOUNT, cfg, now_ms, btc), Account.load(BASELINE, cfg, now_ms, btc)
+    meta = read_json(META, {"cooldowns": {}, "last_daily": None})
+
+    # 1. 損切り・利益確定・口座全体の上限（機械的）
+    events = {"claude": [], "baseline": []}
+    for name, a in (("claude", acct), ("baseline", base)):
+        for pair in list(a.positions):
+            if pair in market:
+                events[name] += a.check_exits(pair, market[pair]["hourly_all"], tickers[pair], turnover[pair], now_ms)
+        events[name] += a.enforce_halt(tickers, turnover, now_ms)
+
+    # 2. 届いている判断の適用
+    applied = apply_pending(acct, tickers, cfg, now_ms)
+
+    # 3. シグナル判定（機械的）と、比較口座の売買
+    fired = evaluate(defs, market, acct, meta["cooldowns"], cfg, now_ms)
+    events["baseline"] += baseline.step(base, fired, market, tickers, cfg, now_ms)
+
+    # 4. 判断待ちのシグナルを整理
+    handled = {k for r in applied for k in r.get("signals", [])}
+    pending = [s for s in read_json(PENDING, []) if now_ms - parse_iso_ms(s["time"]) < SIGNAL_TTL_H * H
+               and s["key"] not in handled] + fired
+    if fired:
+        Path(LOG).parent.mkdir(parents=True, exist_ok=True)
+        with open(LOG, "a", encoding="utf-8") as f:
+            for s in fired:
+                f.write(json.dumps(s, ensure_ascii=False) + "\n")
+
+    # 5. 記録
+    today = iso_jst(now_ms)[:10]
+    daily = meta.get("last_daily") != today
+    changed = bool(fired or applied or events["claude"] or events["baseline"] or daily or first_run
+                   or len(pending) != len(read_json(PENDING, [])))
+    meta["last_daily"] = today
+    acct.save(ACCOUNT), base.save(BASELINE), write_json(META, meta), write_json(PENDING, pending)
+    write_json(SNAPSHOT, _snapshot(market, tickers, acct, base, pending, cfg, now_ms), indent=None)
+    if changed:
+        eq_path = Path("state/equity.csv")
+        if not eq_path.exists():
+            eq_path.write_text("time,claude,baseline,btc_price\n", encoding="utf-8")
+        with open(eq_path, "a", encoding="utf-8") as f:
+            f.write(f"{iso_jst(now_ms)},{acct.equity(tickers):.0f},{base.equity(tickers):.0f},{btc:.0f}\n")
+    status.write("STATUS.md", status.build(acct, base, tickers, pending, _load_log(), recent(n=5), now_ms))
+
+    print(f"{fmt_jst(now_ms)} 対象 {len(market)}銘柄: {', '.join(market)}")
+    print(f"資産 Claude {acct.equity(tickers):,.0f}円 / 比較 {base.equity(tickers):,.0f}円 / BTC {btc:,.0f}円")
+    for s in fired:
+        print("シグナル:", s["pair"], s["label"], s.get("direction"), s["facts"])
+    for name, evs in events.items():
+        for e in evs:
+            print(f"約定（{name}）:", e)
+    for r in applied:
+        print("判断を適用:", r["file"], r["outcomes"])
+    if not (fired or applied or events["claude"] or events["baseline"]):
+        print("シグナル・約定・判断の適用はありませんでした")
+    Path(".tick_payload.txt").write_text(_payload(fired, now_ms) if fired else "", encoding="utf-8")
+    _outputs(fired=bool(fired), commit=changed)
+
+
+def cmd_apply(args) -> None:
+    cfg = load_toml("config.toml")
+    now_ms = int(time.time() * 1000)
+    tickers = Bitbank().tickers()
+    btc = tickers["btc_jpy"]["last"]
+    acct, base = Account.load(ACCOUNT, cfg, now_ms, btc), Account.load(BASELINE, cfg, now_ms, btc)
+    applied = apply_pending(acct, tickers, cfg, now_ms)
+    handled = {k for r in applied for k in r.get("signals", [])}
+    pending = [s for s in read_json(PENDING, []) if s["key"] not in handled]
+    acct.save(ACCOUNT), write_json(PENDING, pending)
+    status.write("STATUS.md", status.build(acct, base, tickers, pending, _load_log(), recent(n=5), now_ms))
+    for r in applied:
+        print("判断を適用:", r["file"])
+        for o in r["outcomes"]:
+            print("  ", o)
+    if not applied:
+        print("適用する判断はありませんでした")
+    _outputs(commit=bool(applied))
+
+
+def main(argv=None) -> None:
+    p = argparse.ArgumentParser(prog="cbot", description="仮想通貨の模擬売買（実際の発注はしません）")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("tick")
+    sub.add_parser("apply")
+    args = p.parse_args(argv)
+    {"tick": cmd_tick, "apply": cmd_apply}[args.cmd](args)

@@ -1,0 +1,42 @@
+# 仮想通貨の模擬売買の設定。実際の発注は一切しない。
+# [limits] は「判断する側（Claude）が破れない上限」。緩めるときは持ち主の同意を得ること。
+
+[account]
+initial_cash = 1_000_000        # 模擬の元手（円）
+
+[universe]
+always = ["btc_jpy", "xrp_jpy", "eth_jpy", "sol_jpy", "doge_jpy"]         # 常に見る銘柄
+short_allowed = ["btc_jpy", "xrp_jpy", "eth_jpy", "sol_jpy", "doge_jpy"]  # 空売りできる銘柄（bitbankの信用取引の対象）
+min_turnover_jpy = 30_000_000   # これ以上の24時間売買代金がある銘柄も候補に入れる
+max_pairs = 10
+exclude = []
+
+[costs]
+taker_fee_bps = 12              # 手数料 0.12%（片道）
+taker_fee_bps_override = { btc_jpy = 10 }
+slippage_bps = 5                # 約定のずれ 0.05%
+slippage_bps_thin = 20          # 売買の薄い銘柄は 0.20%
+thin_turnover_jpy = 100_000_000
+short_interest_daily_bps = 4    # 空売りの建玉金利 0.04%/日
+
+[limits]
+risk_pct_long = 2.0             # 買い：損切りに当たったときの損は資産の2%まで
+risk_pct_short = 1.0            # 空売り：同1%まで
+max_position_pct = 30.0         # 1銘柄は資産の30%まで
+max_positions = 6               # 同時に持つのは6銘柄まで
+max_short_total_pct = 30.0      # 空売りの合計は資産の30%まで
+max_gross_pct = 100.0           # 買いと空売りの合計は資産の範囲内（レバレッジなし）
+max_turnover_share_pct = 1.0    # 1回の注文は、その銘柄の24時間売買代金の1%まで
+brake_drawdown_pct = 15.0       # 最高値から15%減で、新規の損失上限を半分にする
+halt_drawdown_pct = 30.0        # 30%減で全部手仕舞いして停止（再開は持ち主が決める）
+min_stop_distance_pct = 0.3
+max_stop_distance_pct = 25.0
+decision_ttl_minutes = 90       # 判断から90分を過ぎたものは実行しない
+max_price_drift_pct = 1.5       # 判断時の価格から1.5%以上離れたら実行しない
+min_notional_jpy = 1000
+
+[baseline]                      # 比較用：シグナルに機械的に従う口座（判断なし）
+risk_pct = 1.0
+stop_atr = 2.0
+target_atr = 4.0
+max_hold_days = 10

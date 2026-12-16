@@ -1,0 +1,53 @@
+# 毎時の処理：データ取得 → 損切りの執行 → 判断の適用 → シグナル判定 → 記録。実際の発注はしない。
+name: tick
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: crypto-bot-state
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - id: tick
+        name: データ取得・損切り・シグナル判定
+        run: python -m cbot tick
+      - name: 記録を保存
+        if: steps.tick.outputs.commit == 'true'
+        run: |
+          git config user.name "crypto-bot"
+          git config user.email "crypto-bot@users.noreply.github.com"
+          git add -A data state signals decisions STATUS.md
+          git diff --cached --quiet || git commit -m "記録 $(TZ=Asia/Tokyo date '+%F %H:%M')"
+          git pull --rebase --autostash
+          git push
+      - name: シグナルが出たのでClaudeを起動
+        if: steps.tick.outputs.fired == 'true'
+        env:
+          FIRE_URL: ${{ secrets.CLAUDE_FIRE_URL }}
+          FIRE_TOKEN: ${{ secrets.CLAUDE_FIRE_TOKEN }}
+        run: |
+          if [ -z "$FIRE_URL" ] || [ -z "$FIRE_TOKEN" ]; then
+            echo "起動用の設定（CLAUDE_FIRE_URL / CLAUDE_FIRE_TOKEN）がまだないため、シグナルの記録だけ残しました。"
+            exit 0
+          fi
+          python -c 'import json; print(json.dumps({"text": open(".tick_payload.txt", encoding="utf-8").read()}))' > .tick_body.json
+          code=$(curl -sS -o .tick_fire.json -w "%{http_code}" -X POST "$FIRE_URL" \
+            -H "Authorization: Bearer $FIRE_TOKEN" \
+            -H "anthropic-beta: experimental-cc-routine-2026-04-01" \
+            -H "anthropic-version: 2023-06-01" \
+            -H "Content-Type: application/json" \
+            --data @.tick_body.json)
+          echo "起動の応答: HTTP $code"
+          if [ "$code" != "200" ]; then echo "::warning::Claudeの起動に失敗しました（HTTP $code）。シグナルは判断待ちとして残っています。"; fi
