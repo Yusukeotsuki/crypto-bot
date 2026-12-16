@@ -1,0 +1,12 @@
+{
+ "cash": 1000000.0,
+ "positions": {},
+ "peak": 1000000.0,
+ "halted": false,
+ "halted_at": null,
+ "started_at": "2026-12-17T08:29:50+09:00",
+ "start_equity": 1000000.0,
+ "start_btc_price": 7136731.0,
+ "fees_paid": 0.0,
+ "trades": []
+}
