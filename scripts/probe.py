@@ -10,7 +10,12 @@ markets = ex.load_markets()
 jpy = [s for s, m in markets.items() if m.get("quote") == "JPY" and m.get("spot") and m.get("active", True)]
 print(f"ccxt {ccxt.__version__} / 円建ての現物ペア: {len(jpy)}")
 
-tickers = ex.fetch_tickers(jpy)
+tickers = {}
+for s in jpy:                      # bitbankは一括取得に未対応なので1銘柄ずつ
+    try:
+        tickers[s] = ex.fetch_ticker(s)
+    except Exception as e:         # 取れない銘柄は飛ばして報告
+        print("取得失敗:", s, type(e).__name__)
 rows = []
 for s in jpy:
     t = tickers.get(s) or {}
