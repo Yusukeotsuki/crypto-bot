@@ -19,14 +19,15 @@ from . import baseline
 from .account import Account
 from .bitbank import select_universe
 from .market import build
-from .signals import evaluate
+from .momentum_account import RiskMomentum, PAIRS
+from .signals import MOM_BARS, evaluate
 from .util import D, H, iso_jst
 
 
 class Replay:
     """ある時刻 T に「そのとき見えていたはずのデータ」だけを切り出す。"""
 
-    def __init__(self, hist: dict, cfg: dict):
+    def __init__(self, hist: dict, cfg: dict, end_ms: int | None = None):
         self.cfg = cfg
         bt = cfg.get("backtest", {})
         self.spread = bt.get("spread_bps", 2) / 10_000
@@ -34,6 +35,9 @@ class Replay:
         self.h, self.h_ts, self.cum, self.d, self.d_ts = {}, {}, {}, {}, {}
         for pair, bars in hist["hourly"].items():
             bars = sorted(bars, key=lambda b: b[5])
+            if end_ms is not None:
+                # 個別シグナルの採点も期間内に完成した足だけを参照する。
+                bars = [b for b in bars if b[5] + H <= end_ms]
             self.h[pair], self.h_ts[pair] = bars, [b[5] for b in bars]
             self.cum[pair] = [0.0, *accumulate(b[4] for b in bars)]
         for pair, bars in hist["daily"].items():
@@ -54,6 +58,10 @@ class Replay:
         vol = self.cum[pair][i] - self.cum[pair][bisect_left(ts, T - 24 * H)]
         half = self.half_spread(last * vol < self.cfg["costs"]["thin_turnover_jpy"])
         return {"bid": last * (1 - half), "ask": last * (1 + half), "last": last, "vol": vol, "ts": T}, i
+
+    def momentum_daily(self, pair: str, day: int):
+        j = bisect_right(self.d_ts.get(pair, []), day - D)
+        return self.d.get(pair, [])[max(0, j - MOM_BARS):j]
 
     def frame(self, T: int, held=()):
         tickers, idx = {}, {}
@@ -135,21 +143,25 @@ def run(hist: dict, cfg: dict, defs: list[dict], start_ms: int, end_ms: int, hal
     cfg = copy.deepcopy(cfg)
     if not halt:
         cfg["limits"]["halt_drawdown_pct"] = 1e9
-    rp = Replay(hist, cfg)
+    rp = Replay(hist, cfg, end_ms)
     T = -(-start_ms // H) * H
     base, btc0, cooldowns = None, None, {}
     signals, curve, in_universe = [], [], defaultdict(int)
+    mom, mom_curve = None, []
     peak_eq = peak_btc = 0.0
     dd_eq = dd_btc = 0.0
     steps = 0
     while T < end_ms:
-        tickers, fetched = rp.frame(T, tuple(base.positions) if base else ())
-        btc = tickers.get("btc_jpy")
+        current, fetched = rp.frame(T, tuple(base.positions) if base else ())
+        btc = current.get("btc_jpy")
         if not btc:
             T += H
             continue
         if base is None:
             base, btc0 = Account.fresh(cfg, T, btc["last"]), btc["last"]
+            if halt:  # 既存口座の「停止なし」の参考集計は対象外
+                mom = RiskMomentum(cfg, T)
+        last_t, tickers = T, current
         market = build(fetched, cfg, T)
         turnover = {p: m["ind"]["turnover_24h_jpy"] for p, m in market.items()}
         for pair in list(base.positions):
@@ -158,6 +170,18 @@ def run(hist: dict, cfg: dict, defs: list[dict], start_ms: int, end_ms: int, hal
         base.enforce_halt(tickers, turnover, T)
         fired = evaluate(defs, market, None, cooldowns, cfg, T)
         baseline.step(base, fired, market, tickers, cfg, T)
+        if mom:
+            # 欠測時の直前終値では新規・決済しない。T の始値がある銘柄だけを渡す。
+            quotes = {}
+            for p in PAIRS:
+                if p in tickers:
+                    ts = rp.h_ts[p]
+                    i = bisect_left(ts, T)
+                    if i < len(ts) and ts[i] == T:
+                        quotes[p] = tickers[p]
+            mom.step(quotes, market, T, rp.momentum_daily)
+            if T % D == 0:
+                mom_curve.append([iso_jst(T), round(mom.equity(tickers))])
         for f in fired:
             row = {"time": f["time"], "t": T, "id": f["id"], "label": f["label"], "type": f["type"],
                    "pair": f["pair"], "direction": f["direction"], "facts": f["facts"],
@@ -176,11 +200,17 @@ def run(hist: dict, cfg: dict, defs: list[dict], start_ms: int, end_ms: int, hal
         T += H
     if base is None:
         raise ValueError("期間内にBTCのデータがありません")
-    last_t = T - H
-    tickers, _ = rp.frame(last_t, tuple(base.positions))
+    momentum = {}
+    if mom:
+        if not mom_curve or last_t % D:
+            mom_curve.append([iso_jst(last_t), round(mom.equity(tickers))])
+        momentum = {"momentum_risk": mom.summary(tickers), "momentum_risk_curve": mom_curve,
+                    "momentum_risk_trades": sorted(
+                        (dict(trade, slot=i) for i, a in enumerate(mom.accounts) for trade in a.s["trades"]),
+                        key=lambda t: t["closed_at"])}
     eq = base.equity(tickers)
     curve.append([iso_jst(last_t)[:10], round(eq), round(base.s["start_equity"] * tickers["btc_jpy"]["last"] / btc0)])
-    return {"start": iso_jst(-(-start_ms // H) * H), "end": iso_jst(last_t), "steps": steps,
+    return {**momentum, "start": base.s["started_at"], "end": iso_jst(last_t), "steps": steps,
             "initial": base.s["start_equity"], "final": round(eq), "max_dd_pct": round(dd_eq * 100, 1),
             "btc_final": curve[-1][2], "btc_max_dd_pct": round(dd_btc * 100, 1),
             "halted_at": base.s["halted_at"], "fees": round(base.s["fees_paid"]),
@@ -211,6 +241,8 @@ def summarize(res: dict) -> dict:
         "btc_hold": {"final": res["btc_final"], "return_pct": round((res["btc_final"] / init - 1) * 100, 1),
                      "max_dd_pct": res["btc_max_dd_pct"]},
     }
+    if "momentum_risk" in res:
+        out["momentum_risk"] = res["momentum_risk"]
     by_exit = defaultdict(lambda: {"n": 0, "pnl": 0})
     for t in trades:
         by_exit[t["why"]]["n"] += 1
@@ -273,16 +305,20 @@ def to_markdown(summary: dict, check: list[dict], notes: list[str], nohalt: dict
     yen = lambda v: f"{v:,.0f}円"
     L = ["# 過去データでの再現（バックテスト）", "",
          f"期間: {p['start'][:10]} 〜 {p['end'][:10]}（{p['hours']:,}時間ぶん）。元手 {yen(cfg['account']['initial_cash'])}。",
-         "", "**ここにあるのは「シグナルに機械的に従った場合」の成績です。Claude の判断の成績ではありません。**",
+         "", "**機械的な売買と買い持ちを比較します。Claude の判断の成績ではありません。**",
          "板、ニュース、Claude の判断は過去にさかのぼって再現できないため、含まれていません。", "",
          "## 成績", "",
          "| | 最終資産 | 損益 | 最大下落 |", "|---|---|---|---|",
          f"| シグナルに機械的に従う | {yen(b['final'])} | {b['return_pct']:+.1f}% | -{b['max_dd_pct']:.1f}% |",
          f"| BTCを買って持つだけ | {yen(btc['final'])} | {btc['return_pct']:+.1f}% | -{btc['max_dd_pct']:.1f}% |"]
+    m = summary.get("momentum_risk")
+    if m and m["checks"]:
+        L.append(f"| 上限付き28日モメンタム（5枠） | {yen(m['final'])} | {m['return_pct']:+.2f}% | -{m['max_dd_pct']:.2f}% |")
     if nohalt:
         n = nohalt["baseline"]
         L.append(f"| 参考：停止ルールなしで機械的に従う | {yen(n['final'])} | {n['return_pct']:+.1f}% | -{n['max_dd_pct']:.1f}% |")
-    L += ["", f"取引 {b['trades']}回、勝率 {b['win_pct']}%、1回あたりの平均 {b['avg_r']}R、手数料の合計 {yen(b['fees'])}。"
+    stats = f"勝率 {b['win_pct']}%、1回あたりの平均 {b['avg_r']}R、" if b['trades'] else ""
+    L += ["", f"既存の機械的売買は決済 {b['trades']}回、{stats}手数料の合計 {yen(b['fees'])}。"
           "（R は「損切りに当たったときの損」を1とした単位）"]
     if b["halted_at"]:
         L.append(f"**口座全体の損失上限（最高値から{cfg['limits']['halt_drawdown_pct']:.0f}%減）に {b['halted_at'][:10]} に達し、"
@@ -290,7 +326,18 @@ def to_markdown(summary: dict, check: list[dict], notes: list[str], nohalt: dict
     L += ["", "決済の理由: " + "、".join(f"{k} {v['n']}回（{v['pnl']:+,.0f}円）" for k, v in b["by_exit"].items()),
           "", "## 半年ごと", "", "| 期間 | 機械的に従う | BTC保有 | 採点したシグナル | 平均R |", "|---|---|---|---|---|"]
     for h in summary["by_half_year"]:
-        L.append(f"| {h['period']} | {h['baseline_pct']:+.1f}% | {h['btc_pct']:+.1f}% | {h['signals_scored']} | {h['avg_r']} |")
+        avg = h["avg_r"] if h["avg_r"] is not None else "—"
+        L.append(f"| {h['period']} | {h['baseline_pct']:+.1f}% | {h['btc_pct']:+.1f}% | {h['signals_scored']} | {avg} |")
+    if m:
+        L += ["", "## 上限付き28日モメンタム（BTC・ETHの独立した模擬口座）", "",
+              f"判定 {m['checks']}件、データ不足 {m['missing']}件。"
+              f"決済 {m['trades']}回、期末保有 {m['open_positions']}件、手数料 {yen(m['fees'])}。",
+              "5枠を毎日1枠ずつ更新。日足の28日騰落率が過去365件の上位1/3なら買い・継続。"
+              "既存の損切りと資産上限を適用し、期末の保有は時価評価。BTC保有の列はコスト控除前。"]
+        if not m["checks"]:
+            L.append("データ不足のため成績を表示できません。")
+        if m["halted_at"]:
+            L.append(f"全枠の損失上限で {m['halted_at']} に停止しました。")
     L += ["", "## シグナルの種類ごと", "",
           "シグナル1件ごとに、決まった形（損切り＝日足の値幅の"
           f"{cfg['baseline']['stop_atr']:g}倍、利益確定＝{cfg['baseline']['target_atr']:g}倍、最長{cfg['baseline']['max_hold_days']}日）で"
@@ -299,7 +346,10 @@ def to_markdown(summary: dict, check: list[dict], notes: list[str], nohalt: dict
     for r in sg["by_signal"]:
         L.append(f"| {r['signal']} | {r['side']} | {r['n']} | {r['win_pct']}% | {r['avg_r']} | {r['total_r']} | {r['median_hours']:.0f}時間 |")
     a = sg["all"]
-    L.append(f"| **全体** | | {a['n']} | {a['win_pct']}% | {a['avg_r']} | {a['total_r']} | {a['median_hours']:.0f}時間 |")
+    if a["n"]:
+        L.append(f"| **全体** | | {a['n']} | {a['win_pct']}% | {a['avg_r']} | {a['total_r']} | {a['median_hours']:.0f}時間 |")
+    else:
+        L.append("| **全体** | | 0 | — | — | — | — |")
     L += ["", f"出たシグナルは全部で {sg['total']}件（" + "、".join(f"{k} {v}" for k, v in sg["count_by_signal"].items()) + "）。",
           "採点していないもの: " + ("、".join(f"{k} {v}件" for k, v in sg["not_scored"].items()) or "なし")
           + "。急騰・急落は「判断のきっかけ」専用で、機械的な売買には使っていません。",

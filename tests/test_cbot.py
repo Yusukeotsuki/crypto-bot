@@ -328,3 +328,37 @@ def test_tick_end_to_end_records_signal_and_applies_a_decision(tmp_path, monkeyp
     cli.main(["tick"])                                                                     # 2回目：同じシグナルは再発しない
     assert "fired=false" in out.read_text()
     assert len(Path("signals/log.jsonl").read_text(encoding="utf-8").splitlines()) == len(pending)
+
+
+def test_risk_momentum_is_persisted_without_firing_claude_or_modifying_other_accounts(tmp_path, monkeypatch):
+    class Quiet(FakeBitbank):
+        closes = [102.0] * 200
+
+        def candles(self, pair, ctype, key):
+            return self.daily(pair, NOW)
+
+        def daily(self, pair, now_ms):
+            return daily_bars([100.0] * 393 + [102.0], end=now_ms)
+
+    shutil.copy(ROOT / "config.toml", tmp_path)
+    monkeypatch.chdir(tmp_path)
+    Path("signals.toml").write_text("signal = []")
+    monkeypatch.setattr(cli, "Bitbank", Quiet)
+    monkeypatch.setattr(cli.time, "time", lambda: NOW / 1000)
+    out = tmp_path / "gh_output.txt"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    cli.main(["tick"])
+    state = Path(cli.MOMENTUM_RISK).read_text()
+    pure = Path(cli.MOMO).read_text()
+    assert "pairs" in json.loads(pure) and "accounts" not in json.loads(pure)
+    assert sum(len(a["positions"]) for a in json.loads(state)["accounts"]) == 2
+    assert "fired=false" in out.read_text() and "commit=true" in out.read_text()
+    assert not Path(".tick_payload.txt").read_text()
+    assert not Path(cli.LOG).exists()
+    for f in (cli.ACCOUNT, cli.BASELINE):
+        assert not json.loads(Path(f).read_text())["positions"]
+    cli.main(["tick"])
+    cli.main(["apply"])
+    assert "28日モメンタム" in Path("STATUS.md").read_text()
+    assert Path(cli.MOMENTUM_RISK).read_text() == state
+    assert Path(cli.MOMO).read_text() == pure
