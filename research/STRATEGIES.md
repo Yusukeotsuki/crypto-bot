@@ -1,0 +1,13 @@
+# 戦略の一覧
+
+段階の意味は `AGENTS.md` の「戦略の段階」を参照。数字は各レポートから。
+
+| 戦略 | 提案 | 実装 | 独立検証 | 段階 | 場所 | 根拠 |
+|---|---|---|---|---|---|---|
+| Claude の判断（シグナルで起動） | 持ち主 | Claude | 判断の再現テスト2回。選ぶ力はまだ確認できていない | 運用中 | `PLAYBOOK.md` | `reports/replay2/result.md` |
+| シグナルに機械的に従う | Claude | Claude | まだ | 比較口座 | `cbot/baseline.py` | `reports/backtest.md` |
+| 勢い（日足版：28日、上位3分の1、5日保有） | Codex | Claude | 済。Codex のドル建ての検証と、Claude の円建ての検証が近い水準 | 比較口座、判断材料 | `cbot/momentum.py`、`cbot/momo.py` | `reports/momentum.md` |
+| 勢い（上限付き5枠、1時間ごとに損切り） | Codex | Codex | まだ。Claude が GitHub 上で再実行する | PR #1 を確認中 | `cbot/momentum_account.py` | PR #1 |
+| 相場の状態で戦略を切り替える | Codex | まだ | まだ | 提案 | `research/proposals/001-regime-switching.md` | これから |
+| 先物の過熱度（資金調達率、建玉、先物と現物の差） | Codex | まだ | まだ | 提案。データが取れることは確認済み | `cbot/derivs.py` | `reports/derivatives_probe.md` |
+| オンチェーンの資金流入 | Codex | まだ | まだ | 提案。データの提供元が未定 | — | — |
