@@ -55,6 +55,7 @@ def replay(
     scales=None,
     record=None,
     finalize=True,
+    short_log=None,
 ):
     pairs = tuple(data)
     if len(pairs) != 2:
@@ -64,6 +65,7 @@ def replay(
     base = cash = peak = cfg["account"]["initial_cash"]
     rate = cfg["costs"]["short_interest_daily_bps"] * factor / 10000
     units = dict.fromkeys(pairs, 0.0)
+    ledger = {}
     shorts = {}  # 売却代金は現金に入れず、差額だけ精算
     path = []
     trades = stops = flat = 0
@@ -81,6 +83,10 @@ def replay(
         nonlocal cash, trades, costs
         qty, entry = shorts.pop(p)
         fee = qty * price * friction[p]
+        if short_log is not None:
+            trade = ledger.pop(p)
+            trade["net_yen"] += qty * (entry - price) - fee
+            short_log.append(trade)
         cash += qty * (entry - price) - fee
         costs += fee
         trades += 1
@@ -126,6 +132,8 @@ def replay(
             ):
                 shorts[p] = (sell * scale * equity / px, px)
                 fee = sell * scale * equity * friction[p]
+                if short_log is not None:
+                    ledger[p] = {"pair": p, "days": 0, "net_yen": -fee}
                 costs += fee
                 cash -= fee
                 trades += 1
@@ -134,6 +142,9 @@ def replay(
         flat += int(not shorts and not any(units.values()))
         for p, (qty, entry) in list(shorts.items()):
             interest = qty * entry * rate
+            if short_log is not None:
+                ledger[p]["days"] += 1
+                ledger[p]["net_yen"] -= interest
             cash -= interest
             costs += interest
             if data[p][i][1] >= entry * 1.05:
