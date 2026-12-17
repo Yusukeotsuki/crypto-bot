@@ -1,10 +1,10 @@
-"""Claude による PR #13〜#15 の再実行（数字の再現）。検証用のブランチだけで使い、main には入れない。"""
+"""Claude による PR #16 の再実行（数字の再現）。検証用のブランチだけで使い、main には入れない。"""
 
 import json
 import traceback
 from pathlib import Path
 
-from . import event_study, exits, shocks
+from . import announcement, cycles, shocks
 from .ensemble import cached
 
 
@@ -17,13 +17,12 @@ def main(root: Path, target: Path) -> None:
         except Exception:                                      # 途中で止まっても、分かったところまでを残す
             out[name] = {"error": traceback.format_exc()}
 
-    def shock():
+    def fomc():
         book = root / "USMPD.xlsx"
         cached(book, shocks.SOURCE)
-        return shocks.study(root, root / "archive", book)
+        return announcement.study(Path("hist/cycles"), root, book)
 
-    run("exits", lambda: exits.study(root))
-    run("event_study", lambda: event_study.study(root))
-    run("shocks", shock)
+    run("cycles", lambda: cycles.study(root, Path("hist/cycles")))
+    run("announcement", fomc)
     target.write_text(json.dumps(out, ensure_ascii=False, default=lambda o: o.item() if hasattr(o, "item") else str(o)),
                       encoding="utf-8")
