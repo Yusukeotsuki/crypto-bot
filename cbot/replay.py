@@ -54,7 +54,7 @@ def select(signals: list[dict], since_ms: int, until_ms: int, n: int, seed: int)
 
 def make_case(rp: bt.Replay, cfg: dict, sig: dict, same_hour: list[dict], cid: str) -> dict:
     T, pair = sig["t"], sig["pair"]
-    tickers, fetched = rp.frame(T)
+    tickers, fetched = rp.frame(T, held=(pair,))             # 保有中だけ対象に残っていた銘柄のシグナルもある
     market = build(fetched, cfg, T)
     m = market[pair]
     case = {
@@ -180,7 +180,7 @@ def score(rp: bt.Replay, cfg: dict, key: list[dict], decisions: list[dict]) -> d
                 if same:
                     row["taken_std_r"] = k["std"]["r"]
                 else:                                           # シグナルと逆向きに建てた場合は、その向きで採点し直す
-                    tickers, fetched = rp.frame(k["t"])
+                    tickers, fetched = rp.frame(k["t"], held=(k["pair"],))
                     o = bt.signal_outcome(rp, {"type": "level_break", "pair": k["pair"], "short_allowed": k["short_allowed"],
                                                "direction": "up" if d["side"] == "long" else "down"},
                                           k["t"], build(fetched, cfg, k["t"]), tickers, cfg)
