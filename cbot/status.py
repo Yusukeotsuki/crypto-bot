@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import momo
+from . import ensemble, momo
 from .account import Account
-from .util import fmt_jst, parse_iso_ms
+from .util import fmt_jst, iso_jst, parse_iso_ms
 
 SIDE = {"long": "買い", "short": "空売り"}
 DIR = {"up": "上", "down": "下", None: "–"}
@@ -32,7 +32,8 @@ def _when(text) -> str:
 
 
 def build(acct: Account, base: Account, tickers: dict, pending: list, log: list, decisions: list,
-          now_ms: int, momo_state: dict | None = None, risk_momentum: dict | None = None) -> str:
+          now_ms: int, momo_state: dict | None = None, risk_momentum: dict | None = None,
+          blend: dict | None = None) -> str:
     eq, beq = acct.equity(tickers), base.equity(tickers)
     start = acct.s["start_equity"]
     btc0, btc = acct.s.get("start_btc_price"), tickers.get("btc_jpy", {}).get("last")
@@ -47,6 +48,11 @@ def build(acct: Account, base: Account, tickers: dict, pending: list, log: list,
     mv = momo.view(momo_state, tickers) if momo_state else None
     if mv:
         L.append(f"| 比較：「勢い」だけで機械的に売買 | {_yen(mv['equity'])} | {_pct(mv['return_pct'])} |")
+    bv = momo.view(blend, tickers) if blend and ensemble.priced(blend["pairs"], tickers) else None
+    if bv:
+        L.append(f"| 比較：3期間均等 | {_yen(bv['equity'])} | {_pct(bv['return_pct'])} |")
+    elif blend:
+        L.append("| 比較：3期間均等 | 価格待ち | – |")
     if btc0 and btc:
         L.append(f"| 比較：BTCを買って持つだけ | {_yen(start * btc / btc0)} | {_pct((btc / btc0 - 1) * 100)} |")
     L += ["", f"現金 {_yen(acct.s['cash'])}、最高値からの下落 {acct.drawdown_pct(eq):.1f}%、"
@@ -74,6 +80,17 @@ def build(acct: Account, base: Account, tickers: dict, pending: list, log: list,
         if m["halted_at"]:
             L.append(f"全枠の損失上限で {_when(m['halted_at'])} に停止しました。")
         L.append("")
+    if blend:
+        L += ["## 3期間均等（比較専用）", "",
+              f"開始 {_when(blend['started_at'])}。最終判定の日足 {iso_jst(blend['last_bar'])[:10]}。"
+              "各期間の直近5回の買い判定を合計し、15で割った比率を目標にする。", ""]
+        if bv:
+            L += ["| 銘柄 | 28日 | 56日 | 90日 | 目標 | 実際の持ち高 | 買い持ちとの差 |", "|---|---|---|---|---|---|---|"]
+            for r in bv["rows"]:
+                v = blend["signals"][r["pair"]]["votes"]
+                L.append(f"| {r['pair']} | {v['28']}/5 | {v['56']}/5 | {v['90']}/5 | "
+                         f"{r['weight']:.1%} | {r['holding_pct']:.1f}% | {_pct(r['vs_hold_pct'])} |")
+            L.append("")
     L += ["## 保有中", ""]
     if acct.positions:
         L += ["| 銘柄 | 向き | 数量 | 建値 | 現在値 | 含み損益 | 損切り | 利益確定 | 建てた時刻 |", "|---|---|---|---|---|---|---|---|---|"]
