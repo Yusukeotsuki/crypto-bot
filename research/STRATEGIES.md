@@ -14,3 +14,4 @@
 | オンチェーンの資金流入 | Codex | まだ | まだ | 提案。データの提供元が未定 | — | — |
 | BTC・ETH下落トレンドの空売り | Codex | Codex（研究のみ） | まだ | 過去検証済み、独立検証待ち | `research/verification/downtrend.py` | [条件と結果](proposals/004-downtrend.md) |
 | BTC・ETHの動的配分 | Codex | Codex（研究のみ） | まだ | 過去検証済み、採用保留 | `research/verification/allocation.py` | [比較](proposals/005-allocation.md) |
+| 変動率調整・相対強弱・年次選択 | Codex | Codex（研究のみ） | まだ | 過去検証済み、採用保留 | `research/verification/rolling.py` | [結果](proposals/006-rolling.md) |

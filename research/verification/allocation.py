@@ -44,7 +44,7 @@ def signals(rows, first, delay):
     return out
 
 
-def replay(cfg, data, first, decisions, rule, factor=1):
+def replay(cfg, data, first, decisions, rule, factor=1, *, scales=None, record=None):
     gate, buy, sell = RULES[rule]
     acc = Account.fresh(cfg, data[PAIRS[0]][first][5])
     base = cash = peak = cfg["account"]["initial_cash"]
@@ -86,13 +86,16 @@ def replay(cfg, data, first, decisions, rule, factor=1):
         existing = set(shorts)
         for p in PAIRS:
             state, weight = decisions[p][k]
+            scale = scales[p][k] if scales is not None else 1.0
             px = opens[p]
             if p in shorts:
                 gap = px >= shorts[p][1] * 1.05
                 if gap or state != -1 or halted:
                     cover(p, px)
                     stops += int(gap)
-            target = 0 if halted or (gate and state != 1) else buy * weight * equity
+            target = (
+                0 if halted or (gate and state != 1) else buy * weight * equity * scale
+            )
             diff = target - units[p] * px
             if abs(diff) > 0.05 * buy * equity or (not target and units[p]):
                 fee = abs(diff) * friction[p]
@@ -107,8 +110,8 @@ def replay(cfg, data, first, decisions, rule, factor=1):
                 and p not in existing
                 and p in cfg["universe"]["short_allowed"]
             ):
-                shorts[p] = (sell * equity / px, px)
-                fee = sell * equity * friction[p]
+                shorts[p] = (sell * scale * equity / px, px)
+                fee = sell * scale * equity * friction[p]
                 costs += fee
                 cash -= fee
                 trades += 1
@@ -136,6 +139,8 @@ def replay(cfg, data, first, decisions, rule, factor=1):
                     units[p] = 0.0
                     trades += 1
         path.append(value(closes))
+    if record is not None:
+        record.extend(x / base for x in path)
     return dict(
         momentum.metrics(path, base),
         trades=trades,
