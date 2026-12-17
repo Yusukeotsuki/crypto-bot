@@ -56,11 +56,14 @@ def replay(
     record=None,
     finalize=True,
 ):
+    pairs = tuple(data)
+    if len(pairs) != 2:
+        raise ValueError("2銘柄が必要")
     gate, buy, sell = RULES[rule]
-    acc = Account.fresh(cfg, data[PAIRS[0]][first][5])
+    acc = Account.fresh(cfg, data[pairs[0]][first][5])
     base = cash = peak = cfg["account"]["initial_cash"]
     rate = cfg["costs"]["short_interest_daily_bps"] * factor / 10000
-    units = dict.fromkeys(PAIRS, 0.0)
+    units = dict.fromkeys(pairs, 0.0)
     shorts = {}  # 売却代金は現金に入れず、差額だけ精算
     path = []
     trades = stops = flat = 0
@@ -70,7 +73,7 @@ def replay(
     def value(prices):
         return (
             cash
-            + sum(units[p] * prices[p] for p in PAIRS)
+            + sum(units[p] * prices[p] for p in pairs)
             + sum(qty * (entry - prices[p]) for p, (qty, entry) in shorts.items())
         )
 
@@ -82,12 +85,12 @@ def replay(
         costs += fee
         trades += 1
 
-    n = len(data[PAIRS[0]])
+    n = len(data[pairs[0]])
     for k, i in enumerate(range(first, n)):
-        opens = {p: data[p][i][0] for p in PAIRS}
-        closes = {p: data[p][i][3] for p in PAIRS}
+        opens = {p: data[p][i][0] for p in pairs}
+        closes = {p: data[p][i][3] for p in pairs}
         friction = {}
-        for p in PAIRS:
+        for p in pairs:
             prev = data[p][i - 1]
             turn = prev[3] * prev[4]
             half = quote(1, turn, cfg)["ask"] - 1
@@ -95,7 +98,7 @@ def replay(
         equity = value(opens)
         halted |= equity <= peak * (1 - cfg["limits"]["halt_drawdown_pct"] / 100)
         existing = set(shorts)
-        for p in PAIRS:
+        for p in pairs:
             state, weight = decisions[p][k]
             scale = scales[p][k] if scales is not None else 1.0
             px = opens[p]
@@ -142,7 +145,7 @@ def replay(
         if halted or (finalize and i == n - 1):
             for p in list(shorts):
                 cover(p, closes[p])
-            for p in PAIRS:
+            for p in pairs:
                 if units[p]:
                     fee = units[p] * closes[p] * friction[p]
                     cash += units[p] * closes[p] - fee
