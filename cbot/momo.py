@@ -36,13 +36,14 @@ def _costs(cfg: dict, pair: str) -> tuple[float, float]:
     return (c.get("taker_fee_bps_override", {}).get(pair, c["taker_fee_bps"]) / 10_000, c["slippage_bps"] / 10_000)
 
 
-def step(state: dict, daily: dict, tickers: dict, cfg: dict, now_ms: int, last_bar: int) -> list[dict] | None:
+def step(state: dict, daily: dict, tickers: dict, cfg: dict, now_ms: int, last_bar: int,
+         *, signals: dict | None = None) -> list[dict] | None:
     """日足が1本増えたら、判定して持ち高を合わせる。全銘柄の日足がそろっていなければ None を返して次回に回す。"""
     if any(not daily.get(p) or daily[p][-1][5] != last_bar or p not in tickers for p in state["pairs"]):
         return None
     events = []
     for pair, a in state["pairs"].items():
-        sig = judge(daily[pair])
+        sig = judge(daily[pair]) if signals is None else signals[pair]
         if sig is None:                                        # 日数不足の銘柄は現金のまま
             state["signals"][pair] = {"weight": None, "day": iso_jst(last_bar)[:10]}
             continue

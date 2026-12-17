@@ -13,7 +13,7 @@ import os
 import time
 from pathlib import Path
 
-from . import baseline, momo, status
+from . import baseline, ensemble, momo, status
 from .account import Account
 from .bitbank import Bitbank, BitbankError, _merge, fetch_market
 from .decisions import apply_pending, recent
@@ -23,6 +23,7 @@ from .util import D, H, fmt_jst, iso_jst, load_toml, parse_iso_ms, read_json, wr
 
 ACCOUNT, BASELINE, META = "state/account.json", "state/baseline.json", "state/meta.json"
 MOMO = "state/momentum.json"
+BLEND = "state/momentum_ensemble.json"
 PENDING, LOG, SNAPSHOT = "signals/pending.json", "signals/log.jsonl", "data/snapshot.json"
 SIGNAL_TTL_H = 3
 
@@ -89,36 +90,50 @@ def _snapshot(market: dict, tickers: dict, acct: Account, base: Account, pending
     }
 
 
-def _momentum_step(client, cfg: dict, tickers: dict, now_ms: int) -> tuple[dict | None, list, bool]:
-    """「勢い」だけの比較口座。日足が1本増えたとき（1日1回）だけ判定して売買する。"""
+def _momentum_step(client, cfg: dict, tickers: dict, now_ms: int):
+    """2口座で完成日足だけを共有。約定、残高、最終処理日は独立。"""
     from datetime import datetime, timezone
 
-    state = read_json(MOMO)
+    state, blend = read_json(MOMO), read_json(BLEND)
     if state is None:
         pairs = [p for p in cfg["universe"]["always"] if p in tickers]
         if not pairs:
-            return None, [], False
+            return None, blend, [], [], False
         state = momo.fresh(cfg, pairs, tickers, now_ms)
-    last_bar = now_ms // D * D - D                          # 直近に完成した日足の開始時刻
-    events, before = [], state.get("last_bar")
-    if state.get("last_bar") != last_bar:
-        year = datetime.fromtimestamp(now_ms / 1000, timezone.utc).year
+    last_bar = now_ms // D * D - D
+    do_single = state["last_bar"] is None or state["last_bar"] < last_bar
+    do_blend = blend is None or blend["last_bar"] < last_bar
+    if not (do_single or do_blend):
+        return state, blend, [], [], False
+
+    pairs = list(state["pairs"])
+    year = datetime.fromtimestamp(now_ms / 1000, timezone.utc).year
+    daily = {}
+    for p in dict.fromkeys(pairs + (list(blend["pairs"]) if blend else [])):
         try:
-            daily = {p: completed(_merge(client.candles(p, "1day", str(y)) for y in (year - 2, year - 1, year)), D, now_ms)
-                     for p in state["pairs"]}
-            events = momo.step(state, daily, tickers, cfg, now_ms, last_bar)
-            if events is None:
-                print("勢いの口座: 日足がまだそろっていないため、次回に回します")
-                events = []
+            chunks = (client.candles(p, "1day", str(y)) for y in (year - 2, year - 1, year))
+            daily[p] = completed(_merge(chunks), D, now_ms)
         except BitbankError as e:
-            print(f"勢いの口座: データが取れなかったため、次回に回します（{e}）")
-    write_json(MOMO, state)
-    updated = state.get("last_bar") != before               # 判定が新しくなったら記録を保存する
-    if updated:
-        print("勢いの判定:", "、".join(
-            f"{p} {'判定待ち' if v.get('weight') is None else format(v['weight'] * 100, '.0f') + '%'}"
-            for p, v in state["signals"].items()))
-    return state, events, updated
+            print(f"勢いの口座: {p} の日足を取得できません（{e}）")
+
+    events, extra, updated = [], [], False
+    if do_single:
+        result = momo.step(state, daily, tickers, cfg, now_ms, last_bar)
+        if result is not None:
+            events, updated = result, True
+            print("勢いの判定:", state["signals"])
+        else:
+            print("勢いの口座: 日足がまだそろっていないため、次回に回します")
+        write_json(MOMO, state)
+    if do_blend:
+        blend, extra = ensemble.advance(blend, pairs, daily, tickers, cfg, now_ms, last_bar)
+        if blend and blend["last_bar"] == last_bar:
+            updated = True
+            write_json(BLEND, blend)
+            print("3期間均等の判定:", blend["signals"])
+        else:
+            print("3期間均等: 全銘柄の日足と価格がそろうまで待ちます")
+    return state, blend, events, extra, updated
 
 
 def _payload(fired: list[dict], now_ms: int) -> str:
@@ -158,7 +173,7 @@ def cmd_tick(args) -> None:
     # 3. シグナル判定（機械的）と、比較口座の売買
     fired = evaluate(defs, market, acct, meta["cooldowns"], cfg, now_ms)
     events["baseline"] += baseline.step(base, fired, market, tickers, cfg, now_ms)
-    momo_state, momo_events, momo_updated = _momentum_step(client, cfg, tickers, now_ms)
+    momo_state, blend, momo_events, blend_events, momo_updated = _momentum_step(client, cfg, tickers, now_ms)
 
     # 4. 判断待ちのシグナルを整理
     handled = {k for r in applied for k in r.get("signals", [])}
@@ -179,13 +194,22 @@ def cmd_tick(args) -> None:
     meta["last_daily"] = today
     acct.save(ACCOUNT), base.save(BASELINE), write_json(META, meta), write_json(PENDING, pending)
     write_json(SNAPSHOT, _snapshot(market, tickers, acct, base, pending, cfg, now_ms, momo_state), indent=None)
+    if momo_updated and blend and momo_state["last_bar"] == blend["last_bar"]:
+        path = Path("state/momentum_comparison.csv")
+        if not path.exists():
+            path.write_text("time,bar,momentum28,ensemble,baseline,btc_price\n", encoding="utf-8")
+        single_eq = momo.view(momo_state, tickers)["equity"]
+        blend_eq = momo.view(blend, tickers)["equity"]
+        with path.open("a", encoding="utf-8") as f:
+            f.write(f"{iso_jst(now_ms)},{iso_jst(blend['last_bar'])[:10]},{single_eq:.2f},{blend_eq:.2f},"
+                    f"{base.equity(tickers):.2f},{btc:.2f}\n")
     if changed:
         eq_path = Path("state/equity.csv")
         if not eq_path.exists():
             eq_path.write_text("time,claude,baseline,btc_price\n", encoding="utf-8")
         with open(eq_path, "a", encoding="utf-8") as f:
             f.write(f"{iso_jst(now_ms)},{acct.equity(tickers):.0f},{base.equity(tickers):.0f},{btc:.0f}\n")
-    status.write("STATUS.md", status.build(acct, base, tickers, pending, _load_log(), recent(n=5), now_ms, momo_state))
+    status.write("STATUS.md", status.build(acct, base, tickers, pending, _load_log(), recent(n=5), now_ms, momo_state, blend))
 
     print(f"{fmt_jst(now_ms)} 対象 {len(market)}銘柄: {', '.join(market)}")
     print(f"資産 Claude {acct.equity(tickers):,.0f}円 / 比較 {base.equity(tickers):,.0f}円 / BTC {btc:,.0f}円")
@@ -194,11 +218,13 @@ def cmd_tick(args) -> None:
     for name, evs in events.items():
         for e in evs:
             print(f"約定（{name}）:", e)
+    for e in blend_events:
+        print("約定（3期間均等）:", e)
     for e in momo_events:
         print("約定（勢いの口座）:", e)
     for r in applied:
         print("判断を適用:", r["file"], r["outcomes"])
-    if not (fired or applied or events["claude"] or events["baseline"] or momo_events):
+    if not (fired or applied or events["claude"] or events["baseline"] or momo_events or blend_events):
         print("シグナル・約定・判断の適用はありませんでした")
     Path(".tick_payload.txt").write_text(_payload(fired, now_ms) if fired else "", encoding="utf-8")
     _outputs(fired=bool(fired), commit=changed)
@@ -214,7 +240,7 @@ def cmd_apply(args) -> None:
     handled = {k for r in applied for k in r.get("signals", [])}
     pending = [s for s in read_json(PENDING, []) if s["key"] not in handled]
     acct.save(ACCOUNT), write_json(PENDING, pending)
-    status.write("STATUS.md", status.build(acct, base, tickers, pending, _load_log(), recent(n=5), now_ms, read_json(MOMO)))
+    status.write("STATUS.md", status.build(acct, base, tickers, pending, _load_log(), recent(n=5), now_ms, read_json(MOMO), read_json(BLEND)))
     for r in applied:
         print("判断を適用:", r["file"])
         for o in r["outcomes"]:

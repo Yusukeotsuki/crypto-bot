@@ -28,14 +28,19 @@
 - 1回の注文は、その銘柄の24時間売買代金の1%まで
 - 資産が最高値から15%減で新規の損失上限を半分に、30%減で全部手仕舞いして停止
 
-## 比較のための3本
+## 比較のための4本
 
 - **シグナルに機械的に従う口座**：判断を挟まず、シグナルが出たら決まった形で売買する
 - **「勢い」だけで機械的に売買する口座**：1日1回、直近28日の騰落率が過去1年の上位3分の1に入った日だけ、
   資金の5分の1を買って5日間持つ。空売りはしない。過去データでの検証は `reports/momentum.md`
+- **3期間均等口座**は28日・56日・90日の目標比率を平均する。28日口座と同じ銘柄に別の元手を配り、
+  459本の確定日足と価格が全銘柄でそろった時点から記録する。判断用のデータには加えない。
 - **BTCを買って持つだけ**
 
-Claude の判断がこれらより良いのか悪いのかを、同じ期間で比べます。
+開始日が異なるため、2つの勢い口座を比べるときは `state/momentum_comparison.csv` の
+同じ日の評価額を基準にする。初回は両口座の判定後の時価から始まる。このCSVには機械的なシグナル口座の評価額と
+BTC価格も記録する。日次の内訳は `STATUS.md`、新口座の残高と直近の取引は `state/momentum_ensemble.json`。
+[検証条件と再現手順](research/proposals/002-ensemble.md)も参照。
 
 ## 過去データでの再現（バックテスト）
 
@@ -66,7 +71,7 @@ GitHub のリポジトリの Settings → Secrets and variables → Actions に�
 | `cbot/account.py` | 模擬口座と上限 |
 | `cbot/decisions.py` | 判断の検証と適用 |
 | `cbot/baseline.py` | 比較用の機械的な口座 |
-| `cbot/momentum.py` `cbot/momo.py` | 「勢い」の検証と、その比較口座 |
+| `cbot/momentum.py` `cbot/momo.py` `cbot/ensemble.py` | 「勢い」の検証と、その比較口座 |
 | `cbot/status.py` | STATUS.md の作成 |
 | `cbot/history.py` `cbot/backtest.py` | 過去データの取得と再現 |
 | `data/snapshot.json` | 最新の市場データと口座の状況（判断の材料） |
