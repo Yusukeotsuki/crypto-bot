@@ -263,3 +263,17 @@ def test_select_excludes_signals_used_before():
     used = {(s["time"], s["pair"], s["label"]) for s in first}
     second = replay.select(signals, 0, 10, 5, seed=1, exclude=used)
     assert not {s["t"] for s in first} & {s["t"] for s in second}
+
+
+def test_scoring_excludes_an_exit_after_the_requested_end():
+    hist = flat_hist([(1_000_000, 1_025_000, 1_000_000, 1_020_000),
+                      (1_025_000, 1_026_000, 1_020_000, 1_022_000),
+                      (1_022_000, 1_200_000, 1_022_000, 1_200_000)])
+    start = T0 + 60 * D
+
+    def outcome(hours):
+        res = bt.run(hist, CFG, DEFS, start, start + hours * H)
+        return next(s["outcome"] for s in res["signals"] if s["id"] == "breakout_high")
+
+    assert outcome(2) == {"status": "未決済"}
+    assert outcome(3)["why"] == "利益確定"

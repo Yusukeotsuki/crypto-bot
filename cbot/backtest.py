@@ -26,7 +26,7 @@ from .util import D, H, iso_jst
 class Replay:
     """ある時刻 T に「そのとき見えていたはずのデータ」だけを切り出す。"""
 
-    def __init__(self, hist: dict, cfg: dict):
+    def __init__(self, hist: dict, cfg: dict, end_ms: int | None = None):
         self.cfg = cfg
         bt = cfg.get("backtest", {})
         self.spread = bt.get("spread_bps", 2) / 10_000
@@ -34,6 +34,9 @@ class Replay:
         self.h, self.h_ts, self.cum, self.d, self.d_ts = {}, {}, {}, {}, {}
         for pair, bars in hist["hourly"].items():
             bars = sorted(bars, key=lambda b: b[5])
+            if end_ms is not None:
+                # 個別シグナルの採点も期間内に完成した足だけを参照する。
+                bars = [b for b in bars if b[5] + H <= end_ms]
             self.h[pair], self.h_ts[pair] = bars, [b[5] for b in bars]
             self.cum[pair] = [0.0, *accumulate(b[4] for b in bars)]
         for pair, bars in hist["daily"].items():
@@ -135,7 +138,7 @@ def run(hist: dict, cfg: dict, defs: list[dict], start_ms: int, end_ms: int, hal
     cfg = copy.deepcopy(cfg)
     if not halt:
         cfg["limits"]["halt_drawdown_pct"] = 1e9
-    rp = Replay(hist, cfg)
+    rp = Replay(hist, cfg, end_ms)
     T = -(-start_ms // H) * H
     base, btc0, cooldowns = None, None, {}
     signals, curve, in_universe = [], [], defaultdict(int)
