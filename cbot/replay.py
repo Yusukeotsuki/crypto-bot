@@ -44,8 +44,10 @@ def _ind(ind: dict) -> dict:
     return out
 
 
-def select(signals: list[dict], since_ms: int, until_ms: int, n: int, seed: int) -> list[dict]:
-    pool = [s for s in signals if since_ms <= s["t"] < until_ms and (s.get("outcome") or {}).get("status") == "決済"]
+def select(signals: list[dict], since_ms: int, until_ms: int, n: int, seed: int, exclude: set = frozenset()) -> list[dict]:
+    """exclude は (時刻, 銘柄, シグナルの名前) の集合。前の回で使ったものを外すために使う。"""
+    pool = [s for s in signals if since_ms <= s["t"] < until_ms and (s.get("outcome") or {}).get("status") == "決済"
+            and (s["time"], s["pair"], s["label"]) not in exclude]
     pool.sort(key=lambda s: (s["t"], s["pair"], s["id"]))
     if len(pool) < n:
         raise ValueError(f"採点できるシグナルが{len(pool)}件しかありません（{n}件必要）")
@@ -76,11 +78,31 @@ def make_case(rp: bt.Replay, cfg: dict, sig: dict, same_hour: list[dict], cid: s
     return case
 
 
+def bundle(key: list[dict], gap_ms: int, max_size: int, seed: int) -> list[list[str]]:
+    """ケースを束に分ける。同じ束のケース同士は gap_ms 以上離す。
+
+    あとの時点のケースに入っている過去のデータ（最長55日）が、前のケースの採点期間（10日）と重ならないようにするため。
+    束の中の並びと束の順番は、時刻の順が分からないように混ぜる。
+    """
+    groups: list[list[dict]] = []
+    for k in sorted(key, key=lambda k: k["t"]):
+        for g in groups:
+            if len(g) < max_size and k["t"] - g[-1]["t"] >= gap_ms:
+                g.append(k)
+                break
+        else:
+            groups.append([k])
+    rnd = random.Random(seed)
+    out = [[k["id"] for k in rnd.sample(g, len(g))] for g in groups]
+    rnd.shuffle(out)
+    return out
+
+
 def build_cases(hist: dict, cfg: dict, defs: list[dict], start_ms: int, end_ms: int, since_ms: int,
-                until_ms: int, n: int, seed: int) -> tuple[list[dict], list[dict], bt.Replay]:
+                until_ms: int, n: int, seed: int, exclude: set = frozenset()) -> tuple[list[dict], list[dict], bt.Replay]:
     """戻り値: (判断する側に渡すケース, 採点用の対応表, 再現器)。対応表は判断する側に見せない。"""
     res = bt.run(hist, cfg, defs, start_ms, end_ms)
-    picked = select(res["signals"], since_ms, until_ms, n, seed)
+    picked = select(res["signals"], since_ms, until_ms, n, seed, exclude)
     by_hour: dict[int, list] = {}
     for s in res["signals"]:
         by_hour.setdefault(s["t"], []).append(s)
@@ -160,15 +182,25 @@ def spearman(xs: list[float], ys: list[float]) -> float | None:
     return round(num / den, 3) if den else None
 
 
-def leaks(key: list[dict], batch_size: int) -> dict[str, str | None]:
+def leaks(key: list[dict], batch_size: int = 1, groups: list[list[str]] | None = None) -> dict[str, str | None]:
     """同じ束で渡した別のケースに、このケースの「その後」が写っていたかどうか。
 
     あとの時点のケースには、それ以前の日足（その銘柄は30日、BTCは14日）が入っている。
     このケースの採点期間（10日）と重なっていれば、判断する側に結果の一部が見えていたことになる。
+    束は groups（番号の一覧の一覧）で渡すか、番号順に batch_size 件ずつとみなす。
     """
+    by_id = {k["id"]: k for k in key}
+    member = {}
+    if groups is not None:
+        for g in groups:
+            for cid in g:
+                member[cid] = [by_id[x] for x in g if x in by_id]
     out = {}
     for i, k in enumerate(key):
-        group = key[i // batch_size * batch_size:(i // batch_size + 1) * batch_size] if batch_size > 1 else []
+        if groups is not None:
+            group = member.get(k["id"], [])
+        else:
+            group = key[i // batch_size * batch_size:(i // batch_size + 1) * batch_size] if batch_size > 1 else []
         kind = None
         for j in group:
             gap = j["t"] - k["t"]
@@ -183,9 +215,10 @@ def leaks(key: list[dict], batch_size: int) -> dict[str, str | None]:
     return out
 
 
-def score(rp: bt.Replay, cfg: dict, key: list[dict], decisions: list[dict], batch_size: int = 1) -> dict:
+def score(rp: bt.Replay, cfg: dict, key: list[dict], decisions: list[dict], batch_size: int = 1,
+          groups: list[list[str]] | None = None) -> dict:
     by_id = {d.get("id"): d for d in decisions if isinstance(d, dict)}
-    leak = leaks(key, batch_size)
+    leak = leaks(key, batch_size, groups)
     rows = []
     for k in key:
         d = by_id.get(k["id"])

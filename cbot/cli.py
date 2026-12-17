@@ -243,8 +243,12 @@ def _replay_setup(args):
     start_ms, end_ms = _day_ms(args.start), _day_ms(args.end)
     hist = history.download(history.Store(args.hist), cfg, start_ms, end_ms, now_ms, workers=args.workers,
                             log=lambda *_: None)
+    exclude = set()
+    if args.exclude:                                       # 前の回の結果に載っているシグナルは使わない
+        for r in read_json(args.exclude)["rows"]:
+            exclude.add((r["time"], r["pair"], r["signal"]))
     cases, key, rp = replay.build_cases(hist, cfg, defs, start_ms, end_ms, _day_ms(args.since), _day_ms(args.until),
-                                        args.n, args.seed)
+                                        args.n, args.seed, exclude)
     return cfg, cases, key, rp
 
 
@@ -254,6 +258,11 @@ def cmd_replay_cases(args) -> None:
     out = Path(args.out)
     write_json(out / "cases.json", cases, indent=None)
     write_json(Path(args.hist) / "replay_key.json", key)
+    if args.gap_days > 0:
+        from . import replay
+        groups = replay.bundle(key, args.gap_days * 24 * H, args.bundle_size, args.seed)
+        write_json(out / "bundles.json", groups, indent=None)
+        print(f"束は{len(groups)}個（同じ束のケースは{args.gap_days}日以上離してある）")
     print(f"{len(cases)}件のケースを作りました（{out / 'cases.json'}、{(out / 'cases.json').stat().st_size:,}バイト）")
 
 
@@ -268,7 +277,8 @@ def cmd_replay_score(args) -> None:
     decisions = read_json(args.decisions)
     if not isinstance(decisions, list):
         raise SystemExit(f"{args.decisions} が読めません")
-    res = replay.score(rp, cfg, key, decisions, batch_size=args.batch)
+    groups = read_json(args.bundles) if args.bundles else None
+    res = replay.score(rp, cfg, key, decisions, batch_size=args.batch, groups=groups)
     c = cfg["costs"]
     meta = {"since": args.since, "until": args.until, "notes": [
         "ケースには日付を入れず、判断した Claude は結果を知らない状態で判断した。対象期間は、判断した Claude の知識の範囲より後。",
@@ -279,9 +289,14 @@ def cmd_replay_score(args) -> None:
         "約定は、シグナルを検知した時刻に始まる1時間足の始値。コストは本番と同じ設定"
         f"（手数料 片道{c['taker_fee_bps'] / 100:g}%、約定のずれ {c['slippage_bps'] / 100:g}%〜{c['slippage_bps_thin'] / 100:g}%、空売りの金利）。",
         "誤差の目安は標準誤差。平均の差がこれの2倍より小さいときは、偶然でも起こりうる。",
-    ] + ([f"ケースは{args.batch}件ずつ束にして渡した。同じ束の別のケースに「その後」が写っていたものがあり、"
+    ] + (["ケースは最大3件ずつ束にして渡した。同じ束のケース同士は67日以上離してあり、"
+          "別のケースのデータに「その後」が写ることはない（採点時に機械的に確認している）。"] if args.bundles else
+         [f"ケースは{args.batch}件ずつ束にして渡した。同じ束の別のケースに「その後」が写っていたものがあり、"
           "判断した Claude の一部がそれに気づいて報告した。使っていないとの報告だが、影響は否定できない。"]
          if args.batch > 1 else [])}
+    leaked = [r["id"] for r in res["rows"] if r["leak"]]
+    if args.bundles and leaked:
+        raise SystemExit(f"束の中で時期が重なっているケースがあります: {leaked}")
     write_json(out / "result.json", {"generated_at": iso_jst(int(time.time() * 1000)), **res, "meta": meta}, indent=None)
     md = replay.to_markdown(res, meta)
     (out / "result.md").write_text(md, encoding="utf-8")
@@ -310,7 +325,12 @@ def main(argv=None) -> None:
         r.add_argument("--hist", default="hist")
         r.add_argument("--out", default="reports/replay")
         r.add_argument("--workers", type=int, default=3)
+        r.add_argument("--exclude", default=None)             # 前の回の result.json（そこに載っているシグナルを外す）
+        if name == "replay-cases":
+            r.add_argument("--gap-days", type=int, default=0)  # 0より大きければ、時期が重ならない束を作る
+            r.add_argument("--bundle-size", type=int, default=3)
         if name == "replay-score":
+            r.add_argument("--bundles", default=None)          # 束の一覧（あれば --batch より優先）
             r.add_argument("--decisions", default="reports/replay/decisions.json")
             r.add_argument("--batch", type=int, default=5)        # 判断する側に、何件ずつ束にして渡したか
     args = p.parse_args(argv)

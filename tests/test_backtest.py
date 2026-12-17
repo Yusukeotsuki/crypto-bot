@@ -239,3 +239,27 @@ def test_leak_flags_mark_cases_whose_future_is_visible_in_the_same_bundle():
     assert out["c005"] == "BTC"            # 30日後のケースがBTCそのもので、日足が30日ぶん入っている
     assert out["c006"] is None             # 別の束のケースは関係しない
     assert set(replay.leaks(key, 1).values()) == {None}     # 1件ずつ渡せば重なりは起きない
+
+
+def test_bundles_keep_cases_far_apart_and_leave_no_overlap():
+    rnd = random.Random(3)
+    key = [{"id": f"c{i:03d}", "t": rnd.randrange(0, 153 * D), "pair": rnd.choice(["btc_jpy", "sol_jpy", "eth_jpy"])}
+           for i in range(1, 101)]
+    groups = replay.bundle(key, 67 * D, 3, seed=1)
+    by_id = {k["id"]: k for k in key}
+    assert sorted(x for g in groups for x in g) == sorted(by_id) and max(len(g) for g in groups) <= 3
+    for g in groups:
+        ts = sorted(by_id[x]["t"] for x in g)
+        assert all(b - a >= 67 * D for a, b in zip(ts, ts[1:]))
+    assert set(replay.leaks(key, groups=groups).values()) == {None}          # 重なりは起きない
+    assert any(v for v in replay.leaks(key, batch_size=5).values())          # 番号順に5件ずつなら起きる
+    assert replay.bundle(key, 67 * D, 3, seed=1) == groups                   # 同じ種なら同じ束
+
+
+def test_select_excludes_signals_used_before():
+    sig = lambda t, pair: {"t": t, "time": f"T{t}", "pair": pair, "id": "x", "label": "L", "outcome": {"status": "決済"}}
+    signals = [sig(i, "btc_jpy") for i in range(10)]
+    first = replay.select(signals, 0, 10, 5, seed=1)
+    used = {(s["time"], s["pair"], s["label"]) for s in first}
+    second = replay.select(signals, 0, 10, 5, seed=1, exclude=used)
+    assert not {s["t"] for s in first} & {s["t"] for s in second}

@@ -8,6 +8,11 @@ on:
         type: choice
         options: [cases, score]
         default: cases
+      round:
+        description: "1＝1回目（5件ずつの束。重なりあり） / 2＝やり直し（時期が重ならない束）"
+        type: choice
+        options: ["1", "2"]
+        default: "2"
 permissions:
   contents: write
 concurrency:
@@ -30,12 +35,25 @@ jobs:
           key: hist-v1-${{ github.run_id }}
           restore-keys: hist-v1-
       - run: pip install -r requirements.txt
-      - name: ケースを作る
-        if: inputs.mode == 'cases'
-        run: python -m cbot replay-cases
-      - name: 判断を採点する
-        if: inputs.mode == 'score'
-        run: python -m cbot replay-score
+      - name: ケースを作る、または判断を採点する
+        env:
+          MODE: ${{ inputs.mode }}
+          ROUND: ${{ inputs.round }}
+        run: |
+          if [ "$ROUND" = "2" ]; then
+            COMMON="--seed 20261217 --out reports/replay2 --exclude reports/replay/result.json"
+            CASES="--gap-days 67"
+            SCORE="--decisions reports/replay2/decisions.json --bundles reports/replay2/bundles.json"
+          else
+            COMMON="--seed 1217 --out reports/replay"
+            CASES=""
+            SCORE="--decisions reports/replay/decisions.json --batch 5"
+          fi
+          if [ "$MODE" = "cases" ]; then
+            python -m cbot replay-cases $COMMON $CASES
+          else
+            python -m cbot replay-score $COMMON $SCORE
+          fi
       - name: 取得した過去データを保存
         if: always()
         uses: actions/cache/save@v4
@@ -47,6 +65,6 @@ jobs:
           git config user.name "crypto-bot"
           git config user.email "crypto-bot@users.noreply.github.com"
           git add -A reports
-          git diff --cached --quiet || git commit -m "判断の再現テスト（${{ inputs.mode }}） $(TZ=Asia/Tokyo date '+%F %H:%M')"
+          git diff --cached --quiet || git commit -m "判断の再現テスト（${{ inputs.round }}回目 ${{ inputs.mode }}） $(TZ=Asia/Tokyo date '+%F %H:%M')"
           git pull --rebase --autostash
           git push
