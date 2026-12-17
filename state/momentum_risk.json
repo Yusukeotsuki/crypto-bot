@@ -1,0 +1,86 @@
+{
+ "accounts": [
+  {
+   "cash": 200000.0,
+   "positions": {},
+   "peak": 200000.0,
+   "halted": false,
+   "halted_at": null,
+   "started_at": "2026-12-17T15:57:08+09:00",
+   "start_equity": 200000.0,
+   "start_btc_price": null,
+   "fees_paid": 0.0,
+   "trades": []
+  },
+  {
+   "cash": 200000.0,
+   "positions": {},
+   "peak": 200000.0,
+   "halted": false,
+   "halted_at": null,
+   "started_at": "2026-12-17T15:57:08+09:00",
+   "start_equity": 200000.0,
+   "start_btc_price": null,
+   "fees_paid": 0.0,
+   "trades": []
+  },
+  {
+   "cash": 200000.0,
+   "positions": {},
+   "peak": 200000.0,
+   "halted": false,
+   "halted_at": null,
+   "started_at": "2026-12-17T15:57:08+09:00",
+   "start_equity": 200000.0,
+   "start_btc_price": null,
+   "fees_paid": 0.0,
+   "trades": []
+  },
+  {
+   "cash": 200000.0,
+   "positions": {},
+   "peak": 200000.0,
+   "halted": false,
+   "halted_at": null,
+   "started_at": "2026-12-17T15:57:08+09:00",
+   "start_equity": 200000.0,
+   "start_btc_price": null,
+   "fees_paid": 0.0,
+   "trades": []
+  },
+  {
+   "cash": 200000.0,
+   "positions": {},
+   "peak": 200000.0,
+   "halted": false,
+   "halted_at": null,
+   "started_at": "2026-12-17T15:57:08+09:00",
+   "start_equity": 200000.0,
+   "start_btc_price": null,
+   "fees_paid": 0.0,
+   "trades": []
+  }
+ ],
+ "started_at": "2026-12-17T15:57:08+09:00",
+ "initial": 1000000,
+ "peak": 1000000,
+ "max_dd_pct": 0.0,
+ "halted_at": null,
+ "last_day": 1797465600000,
+ "latest": {
+  "btc_jpy": {
+   "long": false,
+   "below": 16,
+   "return_pct": -29.072,
+   "action": "現金"
+  },
+  "eth_jpy": {
+   "long": false,
+   "below": 65,
+   "return_pct": -22.2092,
+   "action": "現金"
+  }
+ },
+ "checks": 2,
+ "missing": 0
+}
