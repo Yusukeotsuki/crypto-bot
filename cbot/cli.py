@@ -26,6 +26,7 @@ ACCOUNT, BASELINE, META = "state/account.json", "state/baseline.json", "state/me
 MOMO = "state/momentum.json"
 MOMENTUM_RISK = "state/momentum_risk.json"
 BLEND = "state/momentum_ensemble.json"
+FORWARD, FORWARD_MODEL = "state/forward.json", "state/forward_model.txt"
 PENDING, LOG, SNAPSHOT = "signals/pending.json", "signals/log.jsonl", "data/snapshot.json"
 SIGNAL_TTL_H = 3
 
@@ -146,6 +147,41 @@ def _momentum_step(client, cfg: dict, tickers: dict, now_ms: int, daily_cache: d
     return state, blend, events, extra, updated
 
 
+def _forward_step(client, cfg: dict, now_ms: int) -> tuple[dict | None, bool]:
+    """前向きの比較（BTC・ETH の機械的なルール）。日足が1本増えたとき（1日1回）だけ計算する。
+
+    失敗しても毎時の処理は止めない。戻り値は (結果, 記録を保存すべきか)。
+    """
+    prev = read_json(FORWARD)
+    last_bar = now_ms // D * D - D
+    if prev and prev.get("computed_bar") == last_bar:
+        return prev, False
+    try:
+        from . import forward
+
+        model_path = Path(FORWARD_MODEL)
+        model_str = model_path.read_text(encoding="utf-8") if model_path.exists() else None
+        years = forward.years_needed(now_ms, bool(model_str))
+        bars = {p: completed(_merge(client.candles(p, "1day", y) for y in years), D, now_ms) for p in forward.PAIRS}
+        if any(not b or b[-1][5] != last_bar for b in bars.values()):
+            print("前向きの比較: 日足がまだそろっていないため、次回に回します")
+            return prev, False
+        result = forward.evaluate(bars, cfg, model_str)
+        text = result.pop("model_text", None)
+        if text:                                              # 学習は1回だけ。保存したら、以後は変えない
+            model_path.parent.mkdir(parents=True, exist_ok=True)
+            model_path.write_text(text, encoding="utf-8")
+        elif prev and prev.get("model"):
+            result["model"] = prev["model"]                   # 学習したときの記録を残す
+        result["computed_bar"], result["updated_at"] = last_bar, iso_jst(now_ms)
+        write_json(FORWARD, result)
+        print(f"前向きの比較: {result['status']}（最後に確定した日足 {result.get('last_bar')}）")
+        return result, True
+    except Exception as e:                                    # 比較用の計算なので、失敗しても本体は続ける
+        print(f"前向きの比較: 計算できなかったため、次回に回します（{type(e).__name__}: {e}）")
+        return prev, False
+
+
 def _payload(fired: list[dict], now_ms: int) -> str:
     lines = [f"シグナルが出ました（{fmt_jst(now_ms)} 日本時間）。全データはリポジトリの data/snapshot.json にあります。"]
     for s in fired:
@@ -196,6 +232,7 @@ def cmd_tick(args) -> None:
     before = risk_mom.checkpoint()
     risk_mom.step(tickers, market, now_ms, daily_for)
     risk_changed = before != risk_mom.checkpoint()
+    fw, fw_updated = _forward_step(client, cfg, now_ms)
 
     # 4. 判断待ちのシグナルを整理
     handled = {k for r in applied for k in r.get("signals", [])}
@@ -233,7 +270,7 @@ def cmd_tick(args) -> None:
         with open(eq_path, "a", encoding="utf-8") as f:
             f.write(f"{iso_jst(now_ms)},{acct.equity(tickers):.0f},{base.equity(tickers):.0f},{btc:.0f}\n")
     status.write("STATUS.md", status.build(acct, base, tickers, pending, _load_log(), recent(n=5), now_ms,
-                                           momo_state, risk_mom.summary(tickers), blend))
+                                           momo_state, risk_mom.summary(tickers), blend, forward=fw))
 
     print(f"{fmt_jst(now_ms)} 対象 {len(market)}銘柄: {', '.join(market)}")
     print(f"資産 Claude {acct.equity(tickers):,.0f}円 / 比較 {base.equity(tickers):,.0f}円 / BTC {btc:,.0f}円")
@@ -253,7 +290,7 @@ def cmd_tick(args) -> None:
     if not (fired or applied or events["claude"] or events["baseline"] or momo_events or blend_events or risk_changed):
         print("シグナル・約定・判断の適用はありませんでした")
     Path(".tick_payload.txt").write_text(_payload(fired, now_ms) if fired else "", encoding="utf-8")
-    _outputs(fired=bool(fired), commit=changed or risk_changed)
+    _outputs(fired=bool(fired), commit=changed or risk_changed or fw_updated)
 
 
 def cmd_apply(args) -> None:
@@ -269,7 +306,7 @@ def cmd_apply(args) -> None:
     state = read_json(MOMENTUM_RISK)
     summary = RiskMomentum(cfg, now_ms, state).summary(tickers) if state else None
     status.write("STATUS.md", status.build(acct, base, tickers, pending, _load_log(), recent(n=5), now_ms,
-                                           read_json(MOMO), summary, read_json(BLEND)))
+                                           read_json(MOMO), summary, read_json(BLEND), forward=read_json(FORWARD)))
     for r in applied:
         print("判断を適用:", r["file"])
         for o in r["outcomes"]:
@@ -492,12 +529,34 @@ def cmd_momentum(args) -> None:
                                                     ma_days=ma, lookback=lb, **common)}
                       for ma in (100, 200) for lb in (28, 56) for st in (0.03, 0.05, 0.10, None)]
     md = momentum.to_markdown(results, grids, periods, cost_note, windows, switch, short_grid)
+    # 前向きの比較（cbot/forward.py）に固定した計算を、研究と同じ期間で再生して、研究の表と突き合わせる
+    fwd_check = {}
+    if all(p in all_bars for p in two):
+        from . import forward
+        try:
+            fwd_check = forward.backcheck({p: all_bars[p] for p in two}, cfg)
+        except Exception as e:
+            fwd_check = {"error": f"{type(e).__name__}: {e}"}
+        published = {"dynamic": "+30.1% / -8.5% / 0.93", "volume": "+29.7% / -6.2% / 1.01", "meta": "+29.6% / -4.8% / 1.42"}
+        L = ["", "## 前向きの比較に使う計算の確かめ", "",
+             "`cbot/forward.py` に固定した計算を、研究（提案 008・009）と同じ期間・同じ区切りで再生したもの。損益 / 最大下落 / シャープ。", ""]
+        if "rules" in fwd_check:
+            L += [f"期間 {fwd_check['start']}〜{fwd_check['end']}、BTC・ETH。機械学習の学習件数: "
+                  + "、".join(str(t.get("samples", t.get("error"))) for t in fwd_check["training"]) + "。", "",
+                  "| ルール | 固定した計算 | 研究の表 | 売買 |", "|---|---|---|---|"]
+            for name, r in fwd_check["rules"].items():
+                cell = r["error"] if "error" in r else f"{r['return_pct']:+.1f}% / -{r['max_dd_pct']:.1f}% / {r['sharpe']}"
+                L.append(f"| {forward.LABELS[name]} | {cell} | {published.get(name, '（この期間の表はない）')} | {r.get('trades', '–')} |")
+        else:
+            L.append(f"計算できなかった: {fwd_check.get('error')}")
+        md += "\n".join(L) + "\n"
     (out / "momentum.md").write_text(md, encoding="utf-8")
     slim = {p: {**r, "dates": r["dates"][::7],
                 "strategies": {n: {**s, "equity": [round(v, 4) for v in s["equity"][::7]]} for n, s in r["strategies"].items()}}
             for p, r in results.items()}
     write_json(out / "momentum.json", {"generated_at": iso_jst(now_ms), "results": slim, "grids": grids,
-                                       "windows": windows, "switching": switch, "short_grid": short_grid}, indent=None)
+                                       "windows": windows, "switching": switch, "short_grid": short_grid,
+                                       "forward_check": fwd_check}, indent=None)
     print(md)
 
 

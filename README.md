@@ -58,6 +58,10 @@ BTC価格も記録する。日次の内訳は `STATUS.md`、新口座の残高�
 
 既存の「勢い」口座（`state/momentum.json`）と日足の研究コマンド `python -m cbot momentum` は、当日の騰落率を含む365件で順位を判定し、直近5日の判定から目標保有率を計算します。上限付き口座のような枠別の損切りや毎時の執行がないため、両者の成績は一致しません。
 
+### 前向きの比較（BTC・ETH、機械的なルール）
+
+2026-12-18 から、基準（上向きなら買い、下向きなら空売り）、条件なし、出来高、機械学習（LightGBM）の4つを、同じ条件で並べている。1日1回、確定した日足で計算し、`STATUS.md` に出す。ルールは開始日に固定してあり、Claude の判断には使わない。決めごとは [docs/forward-comparison.md](docs/forward-comparison.md)。
+
 ## 過去データでの再現（バックテスト）
 
 GitHub の Actions → backtest → Run workflow で実行します。結果は `reports/backtest.md` に出ます。
