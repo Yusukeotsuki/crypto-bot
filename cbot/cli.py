@@ -385,12 +385,13 @@ def cmd_momentum(args) -> None:
     this_year = datetime.fromtimestamp(now_ms / 1000, timezone.utc).year
     years = [str(y) for y in range(2017, this_year + 1)]
     store, c = history.Store(args.hist), cfg["costs"]
-    results, grids = {}, {}
+    results, grids, all_bars, all_costs = {}, {}, {}, {}
     for pair in cfg["universe"]["always"]:
         bars, _ = history.fetch_candles(store, pair, "1day", years, {y for y in years if int(y) < this_year}, workers=1)
         bars = [b for b in bars if b[5] + 24 * H <= now_ms and b[3] > 0]           # 完成した日足だけ
         fee = c.get("taker_fee_bps_override", {}).get(pair, c["taker_fee_bps"])
         cost = (fee + c["slippage_bps"]) / 10_000
+        all_bars[pair], all_costs[pair] = bars, cost
         r = momentum.run_asset(bars, cost)
         print(f"{pair}: 日足 {len(bars)}本" + ("" if r else "（検証に必要な日数が足りない）"))
         if pair == "btc_jpy" and os.environ.get("MOM_DEBUG"):       # 確認用：200日平均の売買を1年ぶん表示する
@@ -412,12 +413,26 @@ def cmd_momentum(args) -> None:
                  f"＋約定のずれ{c['slippage_bps'] / 100:g}%")
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    md = momentum.to_markdown(results, grids, periods, cost_note)
+    # 複数の銘柄をまとめた場合。Codex の提案 002 の検証と同じ期間を、こちらの実装で計算する。
+    day = lambda text: int(datetime.strptime(text, "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp() * 1000)
+    core, two = list(cfg["universe"]["always"]), ["btc_jpy", "eth_jpy"]
+    windows = []
+    for label, pairs, a, b in (("2026-03-01〜2026-12-16", core, "2026-03-01", "2026-12-17"),
+                               ("2019-01-01〜2026-12-16（長い期間）", ["btc_jpy"], "2019-01-01", "2026-12-17"),
+                               ("2022-01-01〜2026-12-16（長い期間）", two, "2022-01-01", "2026-12-17"),
+                               ("2024-05-01〜2026-11-30", two, "2024-05-01", "2026-12-01"),
+                               ("2024-05-01〜2025-12-31", two, "2024-05-01", "2026-01-01"),
+                               ("2026-01-01〜2026-11-30", two, "2026-01-01", "2026-12-01")):
+        res = momentum.portfolio_window({p: all_bars[p] for p in pairs if p in all_bars},
+                                        all_costs, day(a), day(b)) if all(p in all_bars for p in pairs) else None
+        windows.append({"label": label, "pairs": "、".join(p.split("_")[0].upper() for p in pairs), "result": res})
+    md = momentum.to_markdown(results, grids, periods, cost_note, windows)
     (out / "momentum.md").write_text(md, encoding="utf-8")
     slim = {p: {**r, "dates": r["dates"][::7],
                 "strategies": {n: {**s, "equity": [round(v, 4) for v in s["equity"][::7]]} for n, s in r["strategies"].items()}}
             for p, r in results.items()}
-    write_json(out / "momentum.json", {"generated_at": iso_jst(now_ms), "results": slim, "grids": grids}, indent=None)
+    write_json(out / "momentum.json", {"generated_at": iso_jst(now_ms), "results": slim, "grids": grids,
+                                       "windows": windows}, indent=None)
     print(md)
 
 
