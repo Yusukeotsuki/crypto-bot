@@ -268,7 +268,7 @@ def cmd_replay_score(args) -> None:
     decisions = read_json(args.decisions)
     if not isinstance(decisions, list):
         raise SystemExit(f"{args.decisions} が読めません")
-    res = replay.score(rp, cfg, key, decisions)
+    res = replay.score(rp, cfg, key, decisions, batch_size=args.batch)
     c = cfg["costs"]
     meta = {"since": args.since, "until": args.until, "notes": [
         "ケースには日付を入れず、判断した Claude は結果を知らない状態で判断した。対象期間は、判断した Claude の知識の範囲より後。",
@@ -279,7 +279,9 @@ def cmd_replay_score(args) -> None:
         "約定は、シグナルを検知した時刻に始まる1時間足の始値。コストは本番と同じ設定"
         f"（手数料 片道{c['taker_fee_bps'] / 100:g}%、約定のずれ {c['slippage_bps'] / 100:g}%〜{c['slippage_bps_thin'] / 100:g}%、空売りの金利）。",
         "誤差の目安は標準誤差。平均の差がこれの2倍より小さいときは、偶然でも起こりうる。",
-    ]}
+    ] + ([f"ケースは{args.batch}件ずつ束にして渡した。同じ束の別のケースに「その後」が写っていたものがあり、"
+          "判断した Claude の一部がそれに気づいて報告した。使っていないとの報告だが、影響は否定できない。"]
+         if args.batch > 1 else [])}
     write_json(out / "result.json", {"generated_at": iso_jst(int(time.time() * 1000)), **res, "meta": meta}, indent=None)
     md = replay.to_markdown(res, meta)
     (out / "result.md").write_text(md, encoding="utf-8")
@@ -310,6 +312,7 @@ def main(argv=None) -> None:
         r.add_argument("--workers", type=int, default=3)
         if name == "replay-score":
             r.add_argument("--decisions", default="reports/replay/decisions.json")
+            r.add_argument("--batch", type=int, default=5)        # 判断する側に、何件ずつ束にして渡したか
     args = p.parse_args(argv)
     {"tick": cmd_tick, "apply": cmd_apply, "backtest": cmd_backtest,
      "replay-cases": cmd_replay_cases, "replay-score": cmd_replay_score}[args.cmd](args)

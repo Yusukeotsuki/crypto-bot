@@ -160,14 +160,39 @@ def spearman(xs: list[float], ys: list[float]) -> float | None:
     return round(num / den, 3) if den else None
 
 
-def score(rp: bt.Replay, cfg: dict, key: list[dict], decisions: list[dict]) -> dict:
+def leaks(key: list[dict], batch_size: int) -> dict[str, str | None]:
+    """同じ束で渡した別のケースに、このケースの「その後」が写っていたかどうか。
+
+    あとの時点のケースには、それ以前の日足（その銘柄は30日、BTCは14日）が入っている。
+    このケースの採点期間（10日）と重なっていれば、判断する側に結果の一部が見えていたことになる。
+    """
+    out = {}
+    for i, k in enumerate(key):
+        group = key[i // batch_size * batch_size:(i // batch_size + 1) * batch_size] if batch_size > 1 else []
+        kind = None
+        for j in group:
+            gap = j["t"] - k["t"]
+            if gap <= 0:
+                continue
+            if j["pair"] == k["pair"] and gap < 40 * D:
+                kind = "同じ銘柄"
+                break
+            if gap < (40 if j["pair"] == "btc_jpy" else 24) * D:
+                kind = "BTC"
+        out[k["id"]] = kind
+    return out
+
+
+def score(rp: bt.Replay, cfg: dict, key: list[dict], decisions: list[dict], batch_size: int = 1) -> dict:
     by_id = {d.get("id"): d for d in decisions if isinstance(d, dict)}
+    leak = leaks(key, batch_size)
     rows = []
     for k in key:
         d = by_id.get(k["id"])
         row = {"id": k["id"], "time": k["time"], "pair": k["pair"], "signal": k["label"],
                "direction": k["direction"], "std_r": k["std"]["r"], "std_why": k["std"]["why"],
-               "action": None, "side": None, "score": None, "reason": None, "own": None, "taken_std_r": None}
+               "action": None, "side": None, "score": None, "reason": None, "own": None, "taken_std_r": None,
+               "leak": leak[k["id"]]}
         if d is None:
             row["action"] = "判断なし"
         else:
@@ -213,7 +238,18 @@ def score(rp: bt.Replay, cfg: dict, key: list[dict], decisions: list[dict]) -> d
         "score_spearman": spearman([r["score"] for r in scored], [r["std_r"] for r in scored]),
         "score_thirds": thirds,
         "by_signal": {},
+        "leak": {},
     }
+    for name, f in (("重なりなし", lambda r: r["leak"] is None), ("重なりあり", lambda r: r["leak"] is not None)):
+        sub = [r for r in rows if f(r)]
+        sc = [r for r in sub if r["score"] is not None]
+        summary["leak"][name] = {
+            "件数": len(sub),
+            "全部": _stats([r["std_r"] for r in sub]),
+            "建てた": _stats([r["taken_std_r"] for r in sub if r["action"] == "open" and r["taken_std_r"] is not None]),
+            "見送った": _stats([r["std_r"] for r in sub if r["action"] == "skip"]),
+            "点数との順位相関": spearman([r["score"] for r in sc], [r["std_r"] for r in sc]),
+        }
     for label in sorted({r["signal"] for r in rows}):
         sub = [r for r in rows if r["signal"] == label]
         summary["by_signal"][label] = {"件数": len(sub), "建てた": sum(r["action"] == "open" for r in sub),
@@ -251,16 +287,25 @@ def to_markdown(res: dict, meta: dict) -> str:
          "（+1 に近いほど、点数が高いものほど結果が良い。0 なら無関係）", ""]
     if s["score_thirds"]:
         L += ["| 点数 | 平均 |", "|---|---|"] + [f"| {k} | {f(v)} |" for k, v in s["score_thirds"].items()] + [""]
+    lk = s.get("leak", {})
+    if lk and lk["重なりあり"]["件数"]:
+        L += ["## ケース同士の重なり（結果の一部が見えていた可能性）", "",
+              "ケースは数件ずつ束にして渡した。同じ束の中に、あとの時点のケースがあると、その日足に"
+              "「このケースのその後の値動き」が写ってしまう。該当するものを分けて集計した。", "",
+              "| | 件数 | 全部を機械的に | Claude が建てた | Claude が見送った | 点数との順位相関 |", "|---|---|---|---|---|---|"]
+        for name, v in lk.items():
+            L.append(f"| {name} | {v['件数']} | {f(v['全部'])} | {f(v['建てた'])} | {f(v['見送った'])} | {v['点数との順位相関']} |")
+        L.append("")
     L += ["## シグナルの種類ごと", "", "| シグナル | 件数 | 建てた | 全部の平均R | 建てた分の平均R |", "|---|---|---|---|---|"]
     for k, v in s["by_signal"].items():
         L.append(f"| {k} | {v['件数']} | {v['建てた']} | {v['全部の平均R']} | {v['建てた分の平均R']} |")
-    L += ["", "## 1件ごと", "", "| 番号 | 時刻 | 銘柄 | シグナル | 向き | 判断 | 点数 | 決まった形 | 自分の計画 |", "|---|---|---|---|---|---|---|---|---|"]
+    L += ["", "## 1件ごと", "", "| 番号 | 時刻 | 銘柄 | シグナル | 向き | 判断 | 点数 | 決まった形 | 自分の計画 | 重なり |", "|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         act = {"open": "買い" if r["side"] == "long" else "空売り", "skip": "見送り"}.get(r["action"], r["action"])
         own = r["own"]
         own_s = "" if not own else (f"{own['r']:+.2f}R {own['why']}" if own["status"] == "決済" else own["status"])
         L.append(f"| {r['id']} | {r['time'][:16].replace('T', ' ')} | {r['pair']} | {r['signal']} | "
                  f"{'上' if r['direction'] == 'up' else '下'} | {act} | {r['score'] if r['score'] is not None else ''} | "
-                 f"{r['std_r']:+.2f}R {r['std_why']} | {own_s} |")
+                 f"{r['std_r']:+.2f}R {r['std_why']} | {own_s} | {r['leak'] or ''} |")
     L += ["", "## 前提と限界", ""] + [f"- {n}" for n in meta["notes"]]
     return "\n".join(L) + "\n"

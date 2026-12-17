@@ -224,3 +224,18 @@ def test_spearman_and_stats():
     assert replay.spearman([1, 1, 2, 2], [5, 5, 5, 5]) is None
     st = replay._stats([1.0, -1.0, 2.0])
     assert st["n"] == 3 and st["win_pct"] == 66.7 and st["avg"] == pytest.approx(0.667)
+
+
+def test_leak_flags_mark_cases_whose_future_is_visible_in_the_same_bundle():
+    k = lambda i, t, pair: {"id": f"c{i:03d}", "t": t, "pair": pair}
+    key = [k(1, 0, "sol_jpy"), k(2, 30 * D, "sol_jpy"), k(3, 20 * D, "eth_jpy"), k(4, 100 * D, "btc_jpy"),
+           k(5, 70 * D, "eth_jpy"),                                    # ここまでが1つ目の束
+           k(6, 5 * D, "sol_jpy"), k(7, 200 * D, "sol_jpy")]           # 2つ目の束
+    out = replay.leaks(key, 5)
+    assert out["c001"] == "同じ銘柄"        # 30日後の同じ銘柄のケースに、その後の日足が写る
+    assert out["c002"] is None             # あとのケースは、同じ銘柄なら40日以上先、別の銘柄なら24日以上先
+    assert out["c003"] == "BTC"            # 10日後に別の銘柄のケースがあり、そのBTCの日足に「その後」が写る
+    assert out["c004"] is None             # 束の中でいちばん後
+    assert out["c005"] == "BTC"            # 30日後のケースがBTCそのもので、日足が30日ぶん入っている
+    assert out["c006"] is None             # 別の束のケースは関係しない
+    assert set(replay.leaks(key, 1).values()) == {None}     # 1件ずつ渡せば重なりは起きない
