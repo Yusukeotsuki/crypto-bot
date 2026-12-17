@@ -21,5 +21,6 @@
 | 売買別学習・段階配分・出来高 | Codex | Codex（研究のみ） | 再実行で表の252個が一致（同じコードの再現。コードの読み込みはまだ） | 過去検証済み、採用保留 | `research/verification/sizing.py` | [結果](proposals/010-sizing.md) |
 | 費用後回帰・確率補正・3条件決済 | Codex | Codex（研究のみ） | 再実行で表の246個が一致（同じコードの再現。コードの読み込みはまだ） | 過去検証済み、採用保留 | `research/verification/expectancy.py` | [結果](proposals/011-expectancy.md) |
 | 前向きの比較（基準・条件なし・出来高・機械学習、BTC・ETH） | Codex（005・008・009） | Claude（`cbot/forward.py` に固定） | 固定した計算が研究の結果と一致することを確認 | 比較（2026-12-18 開始、持ち主の指示） | `cbot/forward.py`、`state/forward.json` | [決めごと](../docs/forward-comparison.md) |
+| 政策・発言・暗号技術の報道と相場の方向 | Codex | Codex（研究のみ） | 未実施 | 公表日14件を事後調査、採用保留 | `research/verification/events.py`、`event_study.py` | [結果](proposals/013-events.md) |
 
 PR #3〜#10 の確認の記録：[#3・#4](verification/2026-12-17-pr3-pr4-switching.md)、[#5〜#10](verification/2026-12-17-pr5-pr8-filters-ml.md)。
