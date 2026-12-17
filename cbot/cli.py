@@ -13,7 +13,7 @@ import os
 import time
 from pathlib import Path
 
-from . import baseline, history, momo, status
+from . import baseline, ensemble, history, momo, status
 from .account import Account
 from .bitbank import Bitbank, BitbankError, _merge, fetch_market
 from .decisions import apply_pending, recent
@@ -25,6 +25,7 @@ from .util import D, H, fmt_jst, iso_jst, load_toml, parse_iso_ms, read_json, wr
 ACCOUNT, BASELINE, META = "state/account.json", "state/baseline.json", "state/meta.json"
 MOMO = "state/momentum.json"
 MOMENTUM_RISK = "state/momentum_risk.json"
+BLEND = "state/momentum_ensemble.json"
 PENDING, LOG, SNAPSHOT = "signals/pending.json", "signals/log.jsonl", "data/snapshot.json"
 SIGNAL_TTL_H = 3
 
@@ -91,39 +92,58 @@ def _snapshot(market: dict, tickers: dict, acct: Account, base: Account, pending
     }
 
 
-def _momentum_step(client, cfg: dict, tickers: dict, now_ms: int,
-                   daily_cache: dict | None = None) -> tuple[dict | None, list, bool]:
-    """「勢い」だけの比較口座。日足が1本増えたとき（1日1回）だけ判定して売買する。"""
+def _momentum_step(client, cfg: dict, tickers: dict, now_ms: int, daily_cache: dict | None = None):
+    """日足で判定する2つの比較口座（28日だけ／28・56・90日の均等）。完成した日足だけを共有し、約定、残高、最終処理日は独立。
+
+    戻り値: (28日の口座, 3期間均等の口座, 28日の約定, 3期間均等の約定, 判定が新しくなったか)。
+    取得した日足は daily_cache にも入れ、上限付きモメンタムの口座が取り直さずに済むようにする。
+    """
     from datetime import datetime, timezone
 
-    state = read_json(MOMO)
+    state, blend = read_json(MOMO), read_json(BLEND)
     if state is None:
         pairs = [p for p in cfg["universe"]["always"] if p in tickers]
         if not pairs:
-            return None, [], False
+            return None, blend, [], [], False
         state = momo.fresh(cfg, pairs, tickers, now_ms)
-    last_bar = now_ms // D * D - D                          # 直近に完成した日足の開始時刻
-    events, before = [], state.get("last_bar")
-    if state.get("last_bar") != last_bar:
-        year = datetime.fromtimestamp(now_ms / 1000, timezone.utc).year
+    last_bar = now_ms // D * D - D
+    do_single = state["last_bar"] is None or state["last_bar"] < last_bar
+    do_blend = blend is None or blend["last_bar"] < last_bar
+    if not (do_single or do_blend):
+        return state, blend, [], [], False
+
+    pairs = list(state["pairs"])
+    year = datetime.fromtimestamp(now_ms / 1000, timezone.utc).year
+    daily = {}
+    for p in dict.fromkeys(pairs + (list(blend["pairs"]) if blend else [])):
         try:
-            daily = {p: completed(_merge(client.candles(p, "1day", str(y)) for y in (year - 2, year - 1, year)), D, now_ms)
-                     for p in state["pairs"]}
-            if daily_cache is not None:
-                daily_cache.update(daily)
-            events = momo.step(state, daily, tickers, cfg, now_ms, last_bar)
-            if events is None:
-                print("勢いの口座: 日足がまだそろっていないため、次回に回します")
-                events = []
+            chunks = (client.candles(p, "1day", str(y)) for y in (year - 2, year - 1, year))
+            daily[p] = completed(_merge(chunks), D, now_ms)
         except BitbankError as e:
-            print(f"勢いの口座: データが取れなかったため、次回に回します（{e}）")
-    write_json(MOMO, state)
-    updated = state.get("last_bar") != before               # 判定が新しくなったら記録を保存する
-    if updated:
-        print("勢いの判定:", "、".join(
-            f"{p} {'判定待ち' if v.get('weight') is None else format(v['weight'] * 100, '.0f') + '%'}"
-            for p, v in state["signals"].items()))
-    return state, events, updated
+            print(f"勢いの口座: {p} の日足を取得できません（{e}）")
+    if daily_cache is not None:
+        daily_cache.update(daily)
+
+    events, extra, updated = [], [], False
+    if do_single:
+        result = momo.step(state, daily, tickers, cfg, now_ms, last_bar)
+        if result is not None:
+            events, updated = result, True
+            print("勢いの判定:", "、".join(
+                f"{p} {'判定待ち' if v.get('weight') is None else format(v['weight'] * 100, '.0f') + '%'}"
+                for p, v in state["signals"].items()))
+        else:
+            print("勢いの口座: 日足がまだそろっていないため、次回に回します")
+        write_json(MOMO, state)
+    if do_blend:
+        blend, extra = ensemble.advance(blend, pairs, daily, tickers, cfg, now_ms, last_bar)
+        if blend and blend["last_bar"] == last_bar:
+            updated = True
+            write_json(BLEND, blend)
+            print("3期間均等の判定:", blend["signals"])
+        else:
+            print("3期間均等: 全銘柄の日足と価格がそろうまで待ちます")
+    return state, blend, events, extra, updated
 
 
 def _payload(fired: list[dict], now_ms: int) -> str:
@@ -164,7 +184,7 @@ def cmd_tick(args) -> None:
     fired = evaluate(defs, market, acct, meta["cooldowns"], cfg, now_ms)
     events["baseline"] += baseline.step(base, fired, market, tickers, cfg, now_ms)
     daily_bars = {}
-    momo_state, momo_events, momo_updated = _momentum_step(client, cfg, tickers, now_ms, daily_bars)
+    momo_state, blend, momo_events, blend_events, momo_updated = _momentum_step(client, cfg, tickers, now_ms, daily_bars)
 
     # 日足版の口座と取得済みデータだけを共有する。Claude のシグナルには追加しない。
     def daily_for(pair, day):
@@ -197,6 +217,15 @@ def cmd_tick(args) -> None:
     acct.save(ACCOUNT), base.save(BASELINE), write_json(META, meta), write_json(PENDING, pending)
     write_json(MOMENTUM_RISK, risk_mom.s)
     write_json(SNAPSHOT, _snapshot(market, tickers, acct, base, pending, cfg, now_ms, momo_state), indent=None)
+    if momo_updated and blend and momo_state["last_bar"] == blend["last_bar"]:
+        path = Path("state/momentum_comparison.csv")
+        if not path.exists():
+            path.write_text("time,bar,momentum28,ensemble,baseline,btc_price\n", encoding="utf-8")
+        single_eq = momo.view(momo_state, tickers)["equity"]
+        blend_eq = momo.view(blend, tickers)["equity"]
+        with path.open("a", encoding="utf-8") as f:
+            f.write(f"{iso_jst(now_ms)},{iso_jst(blend['last_bar'])[:10]},{single_eq:.2f},{blend_eq:.2f},"
+                    f"{base.equity(tickers):.2f},{btc:.2f}\n")
     if changed:
         eq_path = Path("state/equity.csv")
         if not eq_path.exists():
@@ -204,7 +233,7 @@ def cmd_tick(args) -> None:
         with open(eq_path, "a", encoding="utf-8") as f:
             f.write(f"{iso_jst(now_ms)},{acct.equity(tickers):.0f},{base.equity(tickers):.0f},{btc:.0f}\n")
     status.write("STATUS.md", status.build(acct, base, tickers, pending, _load_log(), recent(n=5), now_ms,
-                                           momo_state, risk_mom.summary(tickers)))
+                                           momo_state, risk_mom.summary(tickers), blend))
 
     print(f"{fmt_jst(now_ms)} 対象 {len(market)}銘柄: {', '.join(market)}")
     print(f"資産 Claude {acct.equity(tickers):,.0f}円 / 比較 {base.equity(tickers):,.0f}円 / BTC {btc:,.0f}円")
@@ -213,13 +242,15 @@ def cmd_tick(args) -> None:
     for name, evs in events.items():
         for e in evs:
             print(f"約定（{name}）:", e)
+    for e in blend_events:
+        print("約定（3期間均等）:", e)
     for e in momo_events:
         print("約定（勢いの口座）:", e)
     for r in applied:
         print("判断を適用:", r["file"], r["outcomes"])
     if risk_changed:
         print(f"上限付き28日モメンタム {risk_mom.equity(tickers):,.0f}円 / 直近の判定 {risk_mom.s['latest']}")
-    if not (fired or applied or events["claude"] or events["baseline"] or momo_events or risk_changed):
+    if not (fired or applied or events["claude"] or events["baseline"] or momo_events or blend_events or risk_changed):
         print("シグナル・約定・判断の適用はありませんでした")
     Path(".tick_payload.txt").write_text(_payload(fired, now_ms) if fired else "", encoding="utf-8")
     _outputs(fired=bool(fired), commit=changed or risk_changed)
@@ -238,7 +269,7 @@ def cmd_apply(args) -> None:
     state = read_json(MOMENTUM_RISK)
     summary = RiskMomentum(cfg, now_ms, state).summary(tickers) if state else None
     status.write("STATUS.md", status.build(acct, base, tickers, pending, _load_log(), recent(n=5), now_ms,
-                                           read_json(MOMO), summary))
+                                           read_json(MOMO), summary, read_json(BLEND)))
     for r in applied:
         print("判断を適用:", r["file"])
         for o in r["outcomes"]:
@@ -385,12 +416,13 @@ def cmd_momentum(args) -> None:
     this_year = datetime.fromtimestamp(now_ms / 1000, timezone.utc).year
     years = [str(y) for y in range(2017, this_year + 1)]
     store, c = history.Store(args.hist), cfg["costs"]
-    results, grids = {}, {}
+    results, grids, all_bars, all_costs = {}, {}, {}, {}
     for pair in cfg["universe"]["always"]:
         bars, _ = history.fetch_candles(store, pair, "1day", years, {y for y in years if int(y) < this_year}, workers=1)
         bars = [b for b in bars if b[5] + 24 * H <= now_ms and b[3] > 0]           # 完成した日足だけ
         fee = c.get("taker_fee_bps_override", {}).get(pair, c["taker_fee_bps"])
         cost = (fee + c["slippage_bps"]) / 10_000
+        all_bars[pair], all_costs[pair] = bars, cost
         r = momentum.run_asset(bars, cost)
         print(f"{pair}: 日足 {len(bars)}本" + ("" if r else "（検証に必要な日数が足りない）"))
         if pair == "btc_jpy" and os.environ.get("MOM_DEBUG"):       # 確認用：200日平均の売買を1年ぶん表示する
@@ -412,12 +444,33 @@ def cmd_momentum(args) -> None:
                  f"＋約定のずれ{c['slippage_bps'] / 100:g}%")
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    md = momentum.to_markdown(results, grids, periods, cost_note)
+    # 複数の銘柄をまとめた場合。Codex の提案 002 の検証と同じ期間を、こちらの実装で計算する。
+    day = lambda text: int(datetime.strptime(text, "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp() * 1000)
+    core, two = list(cfg["universe"]["always"]), ["btc_jpy", "eth_jpy"]
+    windows = []
+    for label, pairs, a, b, mult in (("2026-03-01〜2026-12-16", core, "2026-03-01", "2026-12-17", 1),
+                                     ("2026-03-01〜2026-12-16", ["btc_jpy"], "2026-03-01", "2026-12-17", 1),
+                                     ("2019-01-01〜2026-12-16（長い期間）", ["xrp_jpy"], "2019-01-01", "2026-12-17", 1),
+                                     ("2022-01-01〜2026-12-16（長い期間）", ["btc_jpy", "xrp_jpy", "eth_jpy"], "2022-01-01", "2026-12-17", 1),
+                                     ("2024-01-01〜2026-12-16（長い期間）", ["doge_jpy"], "2024-01-01", "2026-12-17", 1),
+                                     ("2019-01-01〜2026-12-16（長い期間）", ["btc_jpy"], "2019-01-01", "2026-12-17", 1),
+                                     ("2022-01-01〜2026-12-16（長い期間）", two, "2022-01-01", "2026-12-17", 1),
+                                     ("2024-05-01〜2026-11-30", two, "2024-05-01", "2026-12-01", 1),
+                                     ("2024-05-01〜2025-12-31", two, "2024-05-01", "2026-01-01", 1),
+                                     ("2026-01-01〜2026-11-30", two, "2026-01-01", "2026-12-01", 1),
+                                     ("2024-05-01〜2026-11-30（コスト2倍）", two, "2024-05-01", "2026-12-01", 2)):
+        res = None
+        if all(p in all_bars for p in pairs):
+            res = momentum.portfolio_window({p: all_bars[p] for p in pairs}, {p: all_costs[p] * mult for p in pairs},
+                                            day(a), day(b))
+        windows.append({"label": label, "pairs": "、".join(p.split("_")[0].upper() for p in pairs), "result": res})
+    md = momentum.to_markdown(results, grids, periods, cost_note, windows)
     (out / "momentum.md").write_text(md, encoding="utf-8")
     slim = {p: {**r, "dates": r["dates"][::7],
                 "strategies": {n: {**s, "equity": [round(v, 4) for v in s["equity"][::7]]} for n, s in r["strategies"].items()}}
             for p, r in results.items()}
-    write_json(out / "momentum.json", {"generated_at": iso_jst(now_ms), "results": slim, "grids": grids}, indent=None)
+    write_json(out / "momentum.json", {"generated_at": iso_jst(now_ms), "results": slim, "grids": grids,
+                                       "windows": windows}, indent=None)
     print(md)
 
 

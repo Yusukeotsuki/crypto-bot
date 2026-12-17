@@ -119,3 +119,25 @@ def test_momentum_account_trades_once_per_daily_bar_toward_the_judged_weight():
     assert ev and ev[0]["side"] == "売り" and st["pairs"]["btc_jpy"]["units"] == pytest.approx(0)
     text = status.build(Account.fresh(CFG, now, 100.0), Account.fresh(CFG, now, 100.0), t2, [], [], [], now, st)
     assert "「勢い」だけで機械的に売買" in text and "判定待ち" in text and "枚数換算" in text
+
+
+def test_ensemble_weights_average_the_horizons_and_portfolio_window_is_point_in_time():
+    bars = series(seed=5, n=700)
+    closes = [b[3] for b in bars]
+    w = mo.ensemble_weights(closes)
+    parts = [mo.tranche_weights(mo.momentum_on(closes, n)) for n in (28, 56, 90)]
+    first = next(i for i, x in enumerate(w) if x is not None)
+    assert first == 90 + 365 - 1 + 4                           # いちばん長い日数の判定が5日ぶんそろってから
+    assert w[600] == pytest.approx(sum(p[600] for p in parts) / 3)
+    other = series(seed=6, n=700)
+    start, end = 500 * D, 650 * D
+    res = mo.portfolio_window({"a": bars, "b": other}, {"a": 0.0015, "b": 0.0017}, start, end)
+    assert set(res) == {"持ち続ける", "28日", "3期間均等"}
+    changed = [list(x) for x in bars]
+    for x in changed[650:]:                                    # 期間のあとを変えても結果は同じ
+        x[0], x[3] = x[0] * 5, x[3] * 5
+    assert mo.portfolio_window({"a": changed, "b": other}, {"a": 0.0015, "b": 0.0017}, start, end) == res
+    hold_a = mo.simulate(bars[:650], [1.0] * 650, 0.0015, 500)["equity"][-1]
+    hold_b = mo.simulate(other[:650], [1.0] * 650, 0.0017, 500)["equity"][-1]
+    assert res["持ち続ける"]["return_pct"] == round(((hold_a + hold_b) / 2 - 1) * 100, 1)   # 同額で始めて、動かさない
+    assert mo.portfolio_window({"a": bars}, {"a": 0.0015}, 100 * D, 200 * D) is None         # 判定がそろう前の期間

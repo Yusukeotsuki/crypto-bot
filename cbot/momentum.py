@@ -109,6 +109,41 @@ def metrics(equity: list[float], base: float = 1.0) -> dict:
             "sharpe": round(fmean(rets) / sd * sqrt(YEAR), 2) if sd > 0 else None}
 
 
+def ensemble_weights(closes: list[float], lookbacks=(28, 56, 90), window: int = 365, top: float = 1 / 3,
+                     hold: int = 5) -> list:
+    """複数の日数で別々に判定し、持ち高の割合を平均する（3期間均等）。"""
+    ws = [tranche_weights(momentum_on(closes, n, window, top), hold) for n in lookbacks]
+    return [None if any(w[i] is None for w in ws) else sum(w[i] for w in ws) / len(ws) for i in range(len(closes))]
+
+
+def portfolio_window(bars_by_pair: dict, costs: dict, start_ms: int, end_ms: int) -> dict | None:
+    """複数の銘柄に当初同額を配り、期間 [start, end) だけを運用した場合の成績。銘柄間の資金移動はしない。
+
+    戻り値: {条件: 成績}。期間の初日に全銘柄の判定がそろっていなければ None。
+    """
+    names = {"持ち続ける": lambda c: [1.0] * len(c),
+             "28日": lambda c: tranche_weights(momentum_on(c)),
+             "3期間均等": ensemble_weights}
+    curves: dict[str, list] = {n: [] for n in names}
+    for pair, bars in bars_by_pair.items():
+        bars = sorted((b for b in bars if b[5] < end_ms), key=lambda b: b[5])
+        idx = next((i for i, b in enumerate(bars) if b[5] == start_ms), None)
+        closes = [b[3] for b in bars]
+        if idx is None or idx == 0:
+            return None
+        for name, fn in names.items():
+            w = fn(closes)
+            if w[idx - 1] is None:
+                return None
+            curves[name].append(simulate(bars, w, costs[pair], idx)["equity"])
+    out = {}
+    for name, eqs in curves.items():
+        if len({len(e) for e in eqs}) != 1:
+            return None                                       # 日足の本数がそろっていない
+        out[name] = metrics([fmean(x) for x in zip(*eqs)])
+    return out
+
+
 STRATEGIES = ("持ち続ける", "200日平均より上で持つ", "勢いが強いときだけ持つ", "勢い＋荒さで量を調整")
 
 
@@ -165,7 +200,7 @@ def grid(bars: list, cost: float) -> list[dict]:
     return rows
 
 
-def to_markdown(results: dict, grids: dict, periods: list, cost_note: str) -> str:
+def to_markdown(results: dict, grids: dict, periods: list, cost_note: str, windows: list | None = None) -> str:
     L = ["# 「勢い」に乗る方法の検証（日足）", "",
          "直近28日の騰落率が、過去1年の同じ騰落率の上位3分の1に入っているときだけ買って持つ方法を、bitbank の円建ての日足で検証した。",
          "資金を5つに分けて毎日1つずつ判定し、5日間持つ。条件を満たさない分は現金で待つ。", "",
@@ -197,6 +232,17 @@ def to_markdown(results: dict, grids: dict, periods: list, cost_note: str) -> st
               "| 日数 | 上位 | 持つ日数 | 損益 | シャープ | 最大下落 | 持ち続けた場合の損益 |", "|---|---|---|---|---|---|---|"]
         for x in rows:
             L.append(f"| {x['lookback']} | {x['top_pct']}% | {x['hold']} | {x['return_pct']:+.1f}% | {x['sharpe']} | -{x['max_dd_pct']:.1f}% | {x['hold_return_pct']:+.1f}% |")
+        L.append("")
+    if windows:
+        L += ["## 複数の銘柄をまとめた場合（3期間均等との比較）", "",
+              "銘柄に当初同額を配り、その期間だけ運用した場合。3期間均等は、28・56・90日で別々に判定して持ち高を平均する。", "",
+              "| 期間 | 銘柄 | 条件 | 損益 | 最大下落 | シャープ |", "|---|---|---|---|---|---|"]
+        for w in windows:
+            if not w["result"]:
+                L.append(f"| {w['label']} | {w['pairs']} | 判定に必要な日数が足りない | | | |")
+                continue
+            for name, m in w["result"].items():
+                L.append(f"| {w['label']} | {w['pairs']} | {name} | {m['return_pct']:+.1f}% | -{m['max_dd_pct']:.1f}% | {m['sharpe']} |")
         L.append("")
     L += ["## 読み方", "",
           "- シャープは、損益を値動きの荒さで割った数字。大きいほど、同じ荒さに対して成績が良い。",
