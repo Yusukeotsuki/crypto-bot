@@ -6,9 +6,29 @@ None か {"direction": "up"/"down"/None, "facts": {...}, "key_extra": ""} を返
 
 from __future__ import annotations
 
+from math import isfinite
 from statistics import fmean
 
-from .util import H, iso_jst
+from .util import D, H, iso_jst
+
+
+MOM_LOOKBACK, MOM_WINDOW = 28, 365
+MOM_BARS = MOM_LOOKBACK + MOM_WINDOW + 1
+
+
+def momentum_rank(daily: list, day: int) -> dict | None:
+    """日足が確定した UTC 0時に判定。5枠の比較専用で、Claude の起動条件には含めない。"""
+    bars = daily[-MOM_BARS:]
+    if len(bars) != MOM_BARS:
+        return None
+    if any(b[5] != day - (MOM_BARS - i) * D or not isfinite(b[3]) or b[3] <= 0
+           for i, b in enumerate(bars)):
+        return None
+    returns = [b[3] / a[3] - 1 for a, b in zip(bars, bars[MOM_LOOKBACK:])]
+    # 当日分を母集団に含めず、同率は「上回った」に数えない。
+    below = sum(r < returns[-1] for r in returns[:-1])
+    return {"long": 3 * below >= 2 * MOM_WINDOW, "below": below,
+            "return_pct": round(100 * returns[-1], 4)}
 
 
 def level_break(c, pair, m, account):

@@ -32,7 +32,7 @@ def _when(text) -> str:
 
 
 def build(acct: Account, base: Account, tickers: dict, pending: list, log: list, decisions: list,
-          now_ms: int, momo_state: dict | None = None) -> str:
+          now_ms: int, momo_state: dict | None = None, risk_momentum: dict | None = None) -> str:
     eq, beq = acct.equity(tickers), base.equity(tickers)
     start = acct.s["start_equity"]
     btc0, btc = acct.s.get("start_btc_price"), tickers.get("btc_jpy", {}).get("last")
@@ -61,6 +61,18 @@ def build(acct: Account, base: Account, tickers: dict, pending: list, log: list,
             ret = "–" if r["ret28_pct"] is None else _pct(r["ret28_pct"])
             vs = "–" if r["vs_hold_pct"] is None else _pct(r["vs_hold_pct"])
             L.append(f"| {r['pair']} | {w} | {ret} | {r['holding_pct']:.0f}% | {vs} |")
+        L.append("")
+    if risk_momentum:
+        m = risk_momentum
+        L += ["## 上限付き28日モメンタム（BTC・ETH、5枠）", "",
+              f"開始 {_when(m['started_at'])}。決済 {m['trades']}回、保有 {m['open_positions']}件。"
+              f"判定 {m['checks']}件、データ不足 {m['missing']}件。"]
+        if m["checks"]:
+            L.append(f"資産 {_yen(m['final'])}（{_pct(m['return_pct'])}）、最大下落 {m['max_dd_pct']:.2f}%。")
+        else:
+            L.append("判定に必要な日足を確認できていません。")
+        if m["halted_at"]:
+            L.append(f"全枠の損失上限で {_when(m['halted_at'])} に停止しました。")
         L.append("")
     L += ["## 保有中", ""]
     if acct.positions:

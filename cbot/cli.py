@@ -13,16 +13,18 @@ import os
 import time
 from pathlib import Path
 
-from . import baseline, momo, status
+from . import baseline, history, momo, status
 from .account import Account
 from .bitbank import Bitbank, BitbankError, _merge, fetch_market
 from .decisions import apply_pending, recent
 from .market import build, completed
+from .momentum_account import RiskMomentum
 from .signals import evaluate
 from .util import D, H, fmt_jst, iso_jst, load_toml, parse_iso_ms, read_json, write_json
 
 ACCOUNT, BASELINE, META = "state/account.json", "state/baseline.json", "state/meta.json"
 MOMO = "state/momentum.json"
+MOMENTUM_RISK = "state/momentum_risk.json"
 PENDING, LOG, SNAPSHOT = "signals/pending.json", "signals/log.jsonl", "data/snapshot.json"
 SIGNAL_TTL_H = 3
 
@@ -89,7 +91,8 @@ def _snapshot(market: dict, tickers: dict, acct: Account, base: Account, pending
     }
 
 
-def _momentum_step(client, cfg: dict, tickers: dict, now_ms: int) -> tuple[dict | None, list, bool]:
+def _momentum_step(client, cfg: dict, tickers: dict, now_ms: int,
+                   daily_cache: dict | None = None) -> tuple[dict | None, list, bool]:
     """「勢い」だけの比較口座。日足が1本増えたとき（1日1回）だけ判定して売買する。"""
     from datetime import datetime, timezone
 
@@ -106,6 +109,8 @@ def _momentum_step(client, cfg: dict, tickers: dict, now_ms: int) -> tuple[dict 
         try:
             daily = {p: completed(_merge(client.candles(p, "1day", str(y)) for y in (year - 2, year - 1, year)), D, now_ms)
                      for p in state["pairs"]}
+            if daily_cache is not None:
+                daily_cache.update(daily)
             events = momo.step(state, daily, tickers, cfg, now_ms, last_bar)
             if events is None:
                 print("勢いの口座: 日足がまだそろっていないため、次回に回します")
@@ -158,7 +163,19 @@ def cmd_tick(args) -> None:
     # 3. シグナル判定（機械的）と、比較口座の売買
     fired = evaluate(defs, market, acct, meta["cooldowns"], cfg, now_ms)
     events["baseline"] += baseline.step(base, fired, market, tickers, cfg, now_ms)
-    momo_state, momo_events, momo_updated = _momentum_step(client, cfg, tickers, now_ms)
+    daily_bars = {}
+    momo_state, momo_events, momo_updated = _momentum_step(client, cfg, tickers, now_ms, daily_bars)
+
+    # 日足版の口座と取得済みデータだけを共有する。Claude のシグナルには追加しない。
+    def daily_for(pair, day):
+        if pair in daily_bars:
+            return daily_bars[pair]
+        return history.momentum_daily(client, pair, day, market[pair]["daily"])
+
+    risk_mom = RiskMomentum(cfg, now_ms, read_json(MOMENTUM_RISK))
+    before = risk_mom.checkpoint()
+    risk_mom.step(tickers, market, now_ms, daily_for)
+    risk_changed = before != risk_mom.checkpoint()
 
     # 4. 判断待ちのシグナルを整理
     handled = {k for r in applied for k in r.get("signals", [])}
@@ -178,6 +195,7 @@ def cmd_tick(args) -> None:
                    or len(pending) != len(read_json(PENDING, [])))
     meta["last_daily"] = today
     acct.save(ACCOUNT), base.save(BASELINE), write_json(META, meta), write_json(PENDING, pending)
+    write_json(MOMENTUM_RISK, risk_mom.s)
     write_json(SNAPSHOT, _snapshot(market, tickers, acct, base, pending, cfg, now_ms, momo_state), indent=None)
     if changed:
         eq_path = Path("state/equity.csv")
@@ -185,7 +203,8 @@ def cmd_tick(args) -> None:
             eq_path.write_text("time,claude,baseline,btc_price\n", encoding="utf-8")
         with open(eq_path, "a", encoding="utf-8") as f:
             f.write(f"{iso_jst(now_ms)},{acct.equity(tickers):.0f},{base.equity(tickers):.0f},{btc:.0f}\n")
-    status.write("STATUS.md", status.build(acct, base, tickers, pending, _load_log(), recent(n=5), now_ms, momo_state))
+    status.write("STATUS.md", status.build(acct, base, tickers, pending, _load_log(), recent(n=5), now_ms,
+                                           momo_state, risk_mom.summary(tickers)))
 
     print(f"{fmt_jst(now_ms)} 対象 {len(market)}銘柄: {', '.join(market)}")
     print(f"資産 Claude {acct.equity(tickers):,.0f}円 / 比較 {base.equity(tickers):,.0f}円 / BTC {btc:,.0f}円")
@@ -198,10 +217,12 @@ def cmd_tick(args) -> None:
         print("約定（勢いの口座）:", e)
     for r in applied:
         print("判断を適用:", r["file"], r["outcomes"])
-    if not (fired or applied or events["claude"] or events["baseline"] or momo_events):
+    if risk_changed:
+        print(f"上限付き28日モメンタム {risk_mom.equity(tickers):,.0f}円 / 直近の判定 {risk_mom.s['latest']}")
+    if not (fired or applied or events["claude"] or events["baseline"] or momo_events or risk_changed):
         print("シグナル・約定・判断の適用はありませんでした")
     Path(".tick_payload.txt").write_text(_payload(fired, now_ms) if fired else "", encoding="utf-8")
-    _outputs(fired=bool(fired), commit=changed)
+    _outputs(fired=bool(fired), commit=changed or risk_changed)
 
 
 def cmd_apply(args) -> None:
@@ -214,7 +235,10 @@ def cmd_apply(args) -> None:
     handled = {k for r in applied for k in r.get("signals", [])}
     pending = [s for s in read_json(PENDING, []) if s["key"] not in handled]
     acct.save(ACCOUNT), write_json(PENDING, pending)
-    status.write("STATUS.md", status.build(acct, base, tickers, pending, _load_log(), recent(n=5), now_ms, read_json(MOMO)))
+    state = read_json(MOMENTUM_RISK)
+    summary = RiskMomentum(cfg, now_ms, state).summary(tickers) if state else None
+    status.write("STATUS.md", status.build(acct, base, tickers, pending, _load_log(), recent(n=5), now_ms,
+                                           read_json(MOMO), summary))
     for r in applied:
         print("判断を適用:", r["file"])
         for o in r["outcomes"]:
@@ -229,7 +253,6 @@ def cmd_backtest(args) -> None:
     from datetime import datetime, timezone
 
     from . import backtest as bt
-    from . import history
 
     cfg, defs = load_toml("config.toml"), load_toml("signals.toml").get("signal", [])
     now_ms = int(time.time() * 1000)
@@ -258,7 +281,8 @@ def cmd_backtest(args) -> None:
     out.mkdir(parents=True, exist_ok=True)
     write_json(out / "backtest.json", {"generated_at": iso_jst(now_ms), "summary": summary, "summary_no_halt": nohalt,
                                        "data_check": check, "notes": notes, "curve": res["curve"],
-                                       "trades": res["trades"]}, indent=None)
+                                       "trades": res["trades"], "momentum_risk_curve": res["momentum_risk_curve"],
+                                       "momentum_risk_trades": res["momentum_risk_trades"]}, indent=None)
     with open(out / "backtest_signals.csv", "w", encoding="utf-8") as f:
         f.write("time,pair,signal,direction,thin,status,side,r,why,hours\n")
         for s in res["signals"]:
@@ -277,7 +301,7 @@ def _day_ms(text: str) -> int:
 
 
 def _replay_setup(args):
-    from . import history, replay
+    from . import replay
 
     cfg, defs = load_toml("config.toml"), load_toml("signals.toml").get("signal", [])
     now_ms = int(time.time() * 1000)
@@ -354,7 +378,7 @@ def cmd_momentum(args) -> None:
     """日足での「勢い」の検証。結果は reports/momentum.* に書く。本番の口座には触れない。"""
     from datetime import datetime, timezone
 
-    from . import history, momentum
+    from . import momentum
 
     cfg = load_toml("config.toml")
     now_ms = int(time.time() * 1000)

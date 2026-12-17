@@ -75,7 +75,8 @@ class Account:
 
     # ---- 新規 ----
     def plan_open(self, pair: str, side: str, stop: float, risk_pct: float, ticker: dict, turnover: float,
-                  equity: float, tickers: dict, take_profit: float | None = None) -> dict:
+                  equity: float, tickers: dict, take_profit: float | None = None, *,
+                  notional_cap: float | None = None) -> dict:
         """上限をすべて確認し、実行できる数量を返す。できないときは Reject。"""
         lim = self.cfg["limits"]
         if self.halted:
@@ -123,6 +124,8 @@ class Account:
                 qty = max(max_notional, 0) / fill
                 clamps.append(why)
 
+        if notional_cap is not None:
+            clamp(notional_cap, "複数枠を合算した保有上限に合わせた")
         clamp(equity * lim["max_position_pct"] / 100, f"1銘柄は資産の{lim['max_position_pct']:.0f}%まで")
         clamp(turnover * lim["max_turnover_share_pct"] / 100, "売買の薄い銘柄のため、量を抑えた")
         exp = self.exposure(tickers)
