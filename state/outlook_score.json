@@ -1,0 +1,21 @@
+{
+ "by_horizon": {
+  "1": {
+   "n": 0,
+   "hit": 0,
+   "flat": 0,
+   "same": 0
+  },
+  "7": {
+   "n": 0,
+   "hit": 0,
+   "flat": 0,
+   "same": 0
+  }
+ },
+ "scored": 0,
+ "pending": 0,
+ "excluded_late": 0,
+ "unreadable": 0,
+ "recent": []
+}
