@@ -33,7 +33,7 @@ def _when(text) -> str:
 
 def build(acct: Account, base: Account, tickers: dict, pending: list, log: list, decisions: list,
           now_ms: int, momo_state: dict | None = None, risk_momentum: dict | None = None,
-          blend: dict | None = None) -> str:
+          blend: dict | None = None, *, forward: dict | None = None) -> str:
     eq, beq = acct.equity(tickers), base.equity(tickers)
     start = acct.s["start_equity"]
     btc0, btc = acct.s.get("start_btc_price"), tickers.get("btc_jpy", {}).get("last")
@@ -91,6 +91,10 @@ def build(acct: Account, base: Account, tickers: dict, pending: list, log: list,
                 L.append(f"| {r['pair']} | {v['28']}/5 | {v['56']}/5 | {v['90']}/5 | "
                          f"{r['weight']:.1%} | {r['holding_pct']:.1f}% | {_pct(r['vs_hold_pct'])} |")
             L.append("")
+    try:
+        L += forward_section(forward, start)
+    except Exception as e:                                     # 比較の表示で、状況の書き出し全体を止めない
+        L += ["## 前向きの比較（BTC・ETH、機械的なルール）", "", f"表示できない（{type(e).__name__}）。", ""]
     L += ["## 保有中", ""]
     if acct.positions:
         L += ["| 銘柄 | 向き | 数量 | 建値 | 現在値 | 含み損益 | 損切り | 利益確定 | 建てた時刻 |", "|---|---|---|---|---|---|---|---|---|"]
@@ -144,6 +148,70 @@ def build(acct: Account, base: Account, tickers: dict, pending: list, log: list,
     else:
         L.append("まだありません。")
     return "\n".join(L) + "\n"
+
+
+def _holding(pos: dict | None) -> str:
+    if not pos:
+        return "–"
+    parts = []
+    if pos.get("long_pct", 0) >= 0.05:
+        parts.append(f"買い {pos['long_pct']:.1f}%")
+    if pos.get("short_pct", 0) >= 0.05:
+        parts.append(f"空売り {pos['short_pct']:.1f}%")
+    return "、".join(parts) or "現金"
+
+
+def _plan(row: dict | None) -> str:
+    if not row:
+        return "–"
+    parts = []
+    if row.get("long_pct", 0) >= 0.05:
+        parts.append(f"買い {row['long_pct']:.1f}%")
+    if row.get("short"):
+        parts.append("空売り")
+    return "、".join(parts) or "現金"
+
+
+def forward_section(fw: dict | None, initial: float) -> list[str]:
+    """前向きの比較（BTC・ETH の機械的なルール）。1日1回の計算結果をそのまま表にする。"""
+    if not fw:
+        return []
+    labels, pairs = fw.get("labels", {}), fw.get("pairs", [])
+    L = ["## 前向きの比較（BTC・ETH、機械的なルール）", "",
+         f"{fw['start']}（UTC の日足。日本時間では朝9時）の始値から、同じ条件で並べる。1日1回、確定した日足で計算する。"
+         f"元手は各 {_yen(initial)} の模擬で、Claude の判断には使わない。", "",
+         f"状態: {fw.get('status', '–')}。最後に確定した日足 {fw.get('last_bar', '–')}。", ""]
+    rules = fw.get("rules")
+    if rules:
+        L += [f"{fw.get('days', 0)}日目までの成績（持ち高は資産に対する割合）：", "",
+              "| ルール | 資産 | 損益 | 最大下落 | 売買 | " + " | ".join(p.split("_")[0].upper() for p in pairs) + " |",
+              "|---|---|---|---|---|" + "---|" * len(pairs)]
+        for name, r in rules.items():
+            if "error" in r:
+                L.append(f"| {labels.get(name, name)} | 計算できない（{r['error']}） | | | |" + " |" * len(pairs))
+                continue
+            stop = "（損失上限で停止）" if r.get("halted") else ""
+            L.append(f"| {labels.get(name, name)}{stop} | {_yen(r['final'] * initial)} | {_pct(r['return_pct'])} | "
+                     f"-{r['max_dd_pct']:.2f}% | {r['trades']}回 | "
+                     + " | ".join(_holding(r["positions"].get(p)) for p in pairs) + " |")
+        for name, r in (fw.get("refs") or {}).items():
+            L.append(f"| 参考：{name}（同じ2銘柄） | | {_pct(r['return_pct'])} | "
+                     f"-{r['max_dd_pct']:.1f}% | | " + " | ".join("" for _ in pairs) + " |")
+        L.append("")
+    nxt = fw.get("next")
+    if nxt:
+        L += [f"次の始値（{fw.get('next_day', '–')}）での予定：", "",
+              "| ルール | " + " | ".join(p.split("_")[0].upper() for p in pairs) + " |", "|---|" + "---|" * len(pairs)]
+        for name, row in nxt.items():
+            cells = [f"計算できない（{row['error']}）"] + [""] * (len(pairs) - 1) if "error" in row else [_plan(row.get(p)) for p in pairs]
+            L.append(f"| {labels.get(name, name)} | " + " | ".join(cells) + " |")
+        L.append("")
+    m = fw.get("model") or {}
+    if m.get("error"):
+        L += [f"機械学習のモデル: まだ使えない（{m['error']}）", ""]
+    elif m.get("samples"):
+        L += [f"機械学習のモデル: {m['trained_through']} までの {m['samples']}件で1回だけ学習し、固定している。", ""]
+    return L
 
 
 def write(path: str | Path, text: str) -> None:

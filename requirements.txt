@@ -1,3 +1,4 @@
 requests>=2.31
 tomli>=2.0; python_version < "3.11"
 pytest>=8.0
+lightgbm==4.7.0   # 前向きの比較（cbot/forward.py）の機械学習。開始時に1回だけ学習する
