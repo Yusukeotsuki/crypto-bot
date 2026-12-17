@@ -16,6 +16,7 @@
 | BTC・ETHの動的配分 | Codex | Codex（研究のみ） | 済。表の90個が別に書いた計算と一致。「上向きのときだけ買う」条件は1日遅れに弱い | 過去検証済み、採用保留（2026-12-17 に研究として取り込み） | `research/verification/allocation.py` | [比較](proposals/005-allocation.md) |
 | 変動率調整・相対強弱・年次選択 | Codex | Codex（研究のみ） | 再実行で表の60個が一致（同じコードの再現） | 過去検証済み、採用保留 | `research/verification/rolling.py` | [結果](proposals/006-rolling.md) |
 | 買い増し・複数期間・年次配分 | Codex | Codex（研究のみ） | 再実行で表の84個が一致（同じコードの再現） | 過去検証済み、採用保留 | `research/verification/trend_mix.py` | [結果](proposals/007-trend-mix.md) |
+| 下落時の売り増しと損切り位置の引き下げ | Codex | Codex（研究のみ） | 未実施 | 過去検証済み、採用保留 | `research/verification/pyramid.py` | [結果](proposals/016-pyramid.md) |
 | 出来高・先物・局面分類 | Codex | Codex（研究のみ） | 再実行で表の84個が一致（同じコードの再現） | 過去検証済み、90日評価待ち | `research/verification/filters.py`、`forward.py` | [結果](proposals/008-filters.md) |
 | LightGBMと市場間比較 | Codex | Codex（研究のみ） | 済。表の204個が一致。BTC・ETH では設定27通りで下落が小さいが、効いたのは2024年だけで、XRP・DOGE では効かない | 過去検証済み、採用保留 | `research/verification/meta.py` | [結果](proposals/009-meta.md) |
 | 売買別学習・段階配分・出来高 | Codex | Codex（研究のみ） | 再実行で表の252個が一致（同じコードの再現。コードの読み込みはまだ） | 過去検証済み、採用保留 | `research/verification/sizing.py` | [結果](proposals/010-sizing.md) |
