@@ -13,6 +13,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from .bitbank import Bitbank, BitbankError, _merge
+from .momentum_account import PAIRS
+from .signals import MOM_BARS
 from .util import D
 
 UTC = timezone.utc
@@ -97,6 +99,23 @@ def fetch_candles(store: Store, pair: str, ctype: str, keys: list[str], final: s
     return bars, len(todo)
 
 
+def first_year(start_ms: int) -> int:
+    return datetime.fromtimestamp((start_ms - MOM_BARS * D) / 1000, UTC).year
+
+
+def momentum_daily(client: Bitbank, pair: str, day: int, completed: list) -> list:
+    """毎時処理で取得した日足を再利用し、不足する過去年だけを追加する。"""
+    if not completed:
+        return []
+    earliest = datetime.fromtimestamp(completed[0][5] / 1000, UTC).year
+    try:
+        previous = [client.candles(pair, "1day", str(y)) for y in range(first_year(day), earliest)]
+    except (BitbankError, ValueError, KeyError, IndexError, TypeError) as exc:
+        print(f"モメンタム用の日足を取得できませんでした {pair} {type(exc).__name__}")
+        return []
+    return _merge([*previous, completed])
+
+
 def download(store: Store, cfg: dict, start_ms: int, end_ms: int, now_ms: int, client: Bitbank | None = None,
              workers: int = 3, log=print, client_factory=_client) -> dict:
     """バックテストに必要な日足と1時間足をそろえる。
@@ -111,10 +130,11 @@ def download(store: Store, cfg: dict, start_ms: int, end_ms: int, now_ms: int, c
     years = range(datetime.fromtimestamp(start_ms / 1000, UTC).year - 1,
                   datetime.fromtimestamp(end_ms / 1000, UTC).year + 1)
     this_year = datetime.fromtimestamp(now_ms / 1000, UTC).year
-    final_years = {str(y) for y in years if y < this_year}
     daily, hourly, notes = {}, {}, []
     for pair in all_pairs:
-        daily[pair], _ = fetch_candles(store, pair, "1day", [str(y) for y in years], final_years,
+        needed = range(first_year(start_ms), years.stop) if pair in PAIRS else years
+        final_years = {str(y) for y in needed if y < this_year}
+        daily[pair], _ = fetch_candles(store, pair, "1day", [str(y) for y in needed], final_years,
                                        workers=1, client_factory=client_factory)
     log(f"日足: {len(daily)}銘柄")
 
