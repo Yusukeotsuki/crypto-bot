@@ -90,8 +90,7 @@ def examples(rows, cutoff, fee, rate):
             yield vector(history, j, side, w[j]), outcome(history, j, side, fee, rate)
 
 
-def train(cfg, history, cutoff):
-    import lightgbm as lgb
+def training_data(cfg, history, cutoff):
     import numpy as np
 
     a = Account.fresh(cfg, cutoff)
@@ -100,27 +99,39 @@ def train(cfg, history, cutoff):
     for p in PAIRS:
         fee = a.fee(p) + a.slip(p, None) + quote(1, 1e15, cfg)["ask"] - 1
         samples.extend(examples(history[p], cutoff, fee, rate))
-    x, y = map(np.asarray, zip(*samples, strict=True))
-    models = []
-    for target in (y <= -0.03, y > 0):
-        ds = lgb.Dataset(x, label=target.astype(int))
-        models.append(
-            lgb.train(
-                {
-                    "objective": "binary",
-                    "num_threads": 1,
-                    "learning_rate": 0.05,
-                    "num_leaves": 7,
-                    "min_data_in_leaf": 40,
-                    "seed": 42,
-                    "verbosity": -1,
-                    "deterministic": True,
-                    "force_col_wise": True,
-                },
-                ds,
-                num_boost_round=40,
-            )
-        )
+    return tuple(map(np.asarray, zip(*samples, strict=True)))
+
+
+def tree_model(x, target, objective):
+    import lightgbm as lgb
+
+    ds = lgb.Dataset(x, label=target)
+    return lgb.train(
+        {
+            "objective": objective,
+            "num_threads": 1,
+            "learning_rate": 0.05,
+            "num_leaves": 7,
+            "min_data_in_leaf": 40,
+            "seed": 42,
+            "verbosity": -1,
+            "deterministic": True,
+            "force_col_wise": True,
+        },
+        ds,
+        num_boost_round=40,
+    )
+
+
+def binary_model(x, target):
+    return tree_model(x, target.astype(int), "binary")
+
+
+def train(cfg, history, cutoff):
+    import numpy as np
+
+    x, y = training_data(cfg, history, cutoff)
+    models = [binary_model(x, target) for target in (y <= -0.03, y > 0)]
 
     def predict(values):
         return [m.predict(np.asarray(values), num_threads=1) for m in models]
