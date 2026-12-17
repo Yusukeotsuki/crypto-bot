@@ -471,6 +471,8 @@ def cmd_momentum(args) -> None:
             for p, r in results.items()}
     write_json(out / "momentum.json", {"generated_at": iso_jst(now_ms), "results": slim, "grids": grids,
                                        "windows": windows}, indent=None)
+    from research.verification import check_meta                # 検証用のブランチだけ（main には入れない）
+    check_meta.main(Path("hist/ensemble"), out / "verify_pr8.json")
     print(md)
 
 
