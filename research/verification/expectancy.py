@@ -168,7 +168,7 @@ def plans(rows, models, delay):
     return orders, scores
 
 
-def triple(cfg, data, orders, factor):
+def triple(cfg, data, orders, factor, *, exit_rule=None):
     """1銘柄1建玉。建てた後は決済まで再判定しない。"""
     acc = Account.fresh(cfg, START)
     rate = cfg["costs"]["short_interest_daily_bps"] * factor / 10000
@@ -214,7 +214,10 @@ def triple(cfg, data, orders, factor):
             positions[p] = (amount / px, s, px, i)
             cash -= amount * fees[p]
         for p, (q, s, entry, opened) in list(positions.items()):
-            px, why = barrier(data[p][i], entry, s, i - opened + 1)
+            if exit_rule is None:
+                px, why = barrier(data[p][i], entry, s, i - opened + 1)
+            else:
+                px, why = exit_rule(data[p], opened, i, s)
             if s < 0 and not why.startswith("gap"):
                 cash -= q * entry * rate
             if px is not None:

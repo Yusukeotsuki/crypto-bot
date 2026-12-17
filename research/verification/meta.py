@@ -102,7 +102,7 @@ def training_data(cfg, history, cutoff):
     return tuple(map(np.asarray, zip(*samples, strict=True)))
 
 
-def tree_model(x, target, objective):
+def tree_model(x, target, objective, *, leaves=7, rounds=40):
     import lightgbm as lgb
 
     ds = lgb.Dataset(x, label=target)
@@ -111,7 +111,7 @@ def tree_model(x, target, objective):
             "objective": objective,
             "num_threads": 1,
             "learning_rate": 0.05,
-            "num_leaves": 7,
+            "num_leaves": leaves,
             "min_data_in_leaf": 40,
             "seed": 42,
             "verbosity": -1,
@@ -119,7 +119,7 @@ def tree_model(x, target, objective):
             "force_col_wise": True,
         },
         ds,
-        num_boost_round=40,
+        num_boost_round=rounds,
     )
 
 
