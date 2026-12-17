@@ -20,6 +20,7 @@
 | 出来高・先物・局面分類 | Codex | Codex（研究のみ） | 再実行で表の84個が一致（同じコードの再現） | 過去検証済み、90日評価待ち | `research/verification/filters.py`、`forward.py` | [結果](proposals/008-filters.md) |
 | LightGBMと市場間比較 | Codex | Codex（研究のみ） | 済。表の204個が一致。BTC・ETH では設定27通りで下落が小さいが、効いたのは2024年だけで、XRP・DOGE では効かない | 過去検証済み、採用保留 | `research/verification/meta.py` | [結果](proposals/009-meta.md) |
 | 売買別学習・段階配分・出来高 | Codex | Codex（研究のみ） | 再実行で表の252個が一致（同じコードの再現。コードの読み込みはまだ） | 過去検証済み、採用保留 | `research/verification/sizing.py` | [結果](proposals/010-sizing.md) |
+| 方向の一致度による資金配分と平均保有比率を揃えた比較 | Codex | Codex（研究のみ） | 未実施 | 過去検証済み、採用保留 | `research/verification/confidence.py` | [結果](proposals/017-confidence.md) |
 | 費用後回帰・確率補正・3条件決済 | Codex | Codex（研究のみ） | 再実行で表の246個が一致（同じコードの再現。コードの読み込みはまだ） | 過去検証済み、採用保留 | `research/verification/expectancy.py` | [結果](proposals/011-expectancy.md) |
 | 前向きの比較（基準・条件なし・出来高・機械学習、BTC・ETH） | Codex（005・008・009） | Claude（`cbot/forward.py` に固定） | 固定した計算が研究の結果と一致することを確認 | 比較（2026-12-18 開始、持ち主の指示） | `cbot/forward.py`、`state/forward.json` | [決めごと](../docs/forward-comparison.md) |
 | ATR・追随決済・保有期限・軽量化・外部市場 | Codex | Codex（研究のみ） | 再実行で表の378個が一致（同じコードの再現。コードの読み込みはまだ） | 過去検証済み、採用保留 | `research/verification/exits.py` | [結果](proposals/012-exits.md) |
