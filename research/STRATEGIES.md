@@ -18,3 +18,4 @@
 | 買い増し・複数期間・年次配分 | Codex | Codex（研究のみ） | まだ | 過去検証済み、採用保留 | `research/verification/trend_mix.py` | [結果](proposals/007-trend-mix.md) |
 | 出来高・先物・局面分類 | Codex | Codex（研究のみ） | まだ | 過去検証済み、90日評価待ち | `research/verification/filters.py`、`forward.py` | [結果](proposals/008-filters.md) |
 | LightGBMと市場間比較 | Codex | Codex（研究のみ） | まだ | 過去検証済み、採用保留 | `research/verification/meta.py` | [結果](proposals/009-meta.md) |
+| 売買別学習・段階配分・出来高 | Codex | Codex（研究のみ） | まだ | 過去検証済み、採用保留 | `research/verification/sizing.py` | [結果](proposals/010-sizing.md) |
