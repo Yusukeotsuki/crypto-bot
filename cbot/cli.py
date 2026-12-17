@@ -309,6 +309,53 @@ def cmd_replay_score(args) -> None:
     print(md)
 
 
+def cmd_momentum(args) -> None:
+    """日足での「勢い」の検証。結果は reports/momentum.* に書く。本番の口座には触れない。"""
+    from datetime import datetime, timezone
+
+    from . import history, momentum
+
+    cfg = load_toml("config.toml")
+    now_ms = int(time.time() * 1000)
+    this_year = datetime.fromtimestamp(now_ms / 1000, timezone.utc).year
+    years = [str(y) for y in range(2017, this_year + 1)]
+    store, c = history.Store(args.hist), cfg["costs"]
+    results, grids = {}, {}
+    for pair in cfg["universe"]["always"]:
+        bars, _ = history.fetch_candles(store, pair, "1day", years, {y for y in years if int(y) < this_year}, workers=1)
+        bars = [b for b in bars if b[5] + 24 * H <= now_ms and b[3] > 0]           # 完成した日足だけ
+        fee = c.get("taker_fee_bps_override", {}).get(pair, c["taker_fee_bps"])
+        cost = (fee + c["slippage_bps"]) / 10_000
+        r = momentum.run_asset(bars, cost)
+        print(f"{pair}: 日足 {len(bars)}本" + ("" if r else "（検証に必要な日数が足りない）"))
+        if r:
+            results[pair], grids[pair] = r, momentum.grid(bars, cost)
+    periods = [(f"{y}年", f"{y}-01-01", f"{y + 1}-01-01") for y in range(2018, this_year + 1)]
+    periods += [("2021〜2023年", "2021-01-01", "2024-01-01"), (f"2024年〜{this_year}年", "2024-01-01", f"{this_year + 1}-01-01")]
+    cost_note = (f"片道で手数料{c['taker_fee_bps'] / 100:g}%（BTCは{c['taker_fee_bps_override'].get('btc_jpy', c['taker_fee_bps']) / 100:g}%）"
+                 f"＋約定のずれ{c['slippage_bps'] / 100:g}%")
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    md = momentum.to_markdown(results, grids, periods, cost_note)
+    (out / "momentum.md").write_text(md, encoding="utf-8")
+    slim = {p: {**r, "dates": r["dates"][::7],
+                "strategies": {n: {**s, "equity": [round(v, 4) for v in s["equity"][::7]]} for n, s in r["strategies"].items()}}
+            for p, r in results.items()}
+    write_json(out / "momentum.json", {"generated_at": iso_jst(now_ms), "results": slim, "grids": grids}, indent=None)
+    print(md)
+
+
+def cmd_probe_derivs(args) -> None:
+    from . import derivs
+
+    rows = derivs.probe()
+    md = derivs.to_markdown(rows, fmt_jst(int(time.time() * 1000)))
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "derivatives_probe.md").write_text(md, encoding="utf-8")
+    print(md)
+
+
 def main(argv=None) -> None:
     p = argparse.ArgumentParser(prog="cbot", description="仮想通貨の模擬売買（実際の発注はしません）")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -340,6 +387,11 @@ def main(argv=None) -> None:
             r.add_argument("--only-decided", action="store_true")
             r.add_argument("--decisions", default="reports/replay/decisions.json")
             r.add_argument("--batch", type=int, default=5)        # 判断する側に、何件ずつ束にして渡したか
+    for name in ("momentum", "probe-derivs"):
+        r = sub.add_parser(name)
+        r.add_argument("--hist", default="hist")
+        r.add_argument("--out", default="reports")
     args = p.parse_args(argv)
     {"tick": cmd_tick, "apply": cmd_apply, "backtest": cmd_backtest,
-     "replay-cases": cmd_replay_cases, "replay-score": cmd_replay_score}[args.cmd](args)
+     "replay-cases": cmd_replay_cases, "replay-score": cmd_replay_score,
+     "momentum": cmd_momentum, "probe-derivs": cmd_probe_derivs}[args.cmd](args)

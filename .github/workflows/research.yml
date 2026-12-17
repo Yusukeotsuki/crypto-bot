@@ -1,0 +1,45 @@
+# 調べもの用。日足での「勢い」の検証と、先物の過熱度データが取れるかの確認。手動で実行する。本番の口座には触れない。
+name: research
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: crypto-bot-backtest
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: 取得済みの過去データを復元
+        uses: actions/cache/restore@v4
+        with:
+          path: hist
+          key: hist-v1-${{ github.run_id }}
+          restore-keys: hist-v1-
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+      - name: 日足での勢いの検証
+        run: python -m cbot momentum
+      - name: 先物の過熱度データが取れるかの確認
+        run: python -m cbot probe-derivs
+      - name: 取得した過去データを保存
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: hist
+          key: hist-v1-${{ github.run_id }}
+      - name: 結果を保存
+        run: |
+          git config user.name "crypto-bot"
+          git config user.email "crypto-bot@users.noreply.github.com"
+          git add -A reports
+          git diff --cached --quiet || git commit -m "調べもの $(TZ=Asia/Tokyo date '+%F %H:%M')"
+          git pull --rebase --autostash
+          git push
