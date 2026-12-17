@@ -16,3 +16,4 @@
 | BTC・ETHの動的配分 | Codex | Codex（研究のみ） | まだ | 過去検証済み、採用保留 | `research/verification/allocation.py` | [比較](proposals/005-allocation.md) |
 | 変動率調整・相対強弱・年次選択 | Codex | Codex（研究のみ） | まだ | 過去検証済み、採用保留 | `research/verification/rolling.py` | [結果](proposals/006-rolling.md) |
 | 買い増し・複数期間・年次配分 | Codex | Codex（研究のみ） | まだ | 過去検証済み、採用保留 | `research/verification/trend_mix.py` | [結果](proposals/007-trend-mix.md) |
+| 出来高・先物・局面分類 | Codex | Codex（研究のみ） | まだ | 過去検証済み、90日評価待ち | `research/verification/filters.py`、`forward.py` | [結果](proposals/008-filters.md) |

@@ -44,7 +44,18 @@ def signals(rows, first, delay):
     return out
 
 
-def replay(cfg, data, first, decisions, rule, factor=1, *, scales=None, record=None):
+def replay(
+    cfg,
+    data,
+    first,
+    decisions,
+    rule,
+    factor=1,
+    *,
+    scales=None,
+    record=None,
+    finalize=True,
+):
     gate, buy, sell = RULES[rule]
     acc = Account.fresh(cfg, data[PAIRS[0]][first][5])
     base = cash = peak = cfg["account"]["initial_cash"]
@@ -128,7 +139,7 @@ def replay(cfg, data, first, decisions, rule, factor=1, *, scales=None, record=N
         nav = value(closes)
         peak = max(peak, nav)
         halted |= nav <= peak * (1 - cfg["limits"]["halt_drawdown_pct"] / 100)
-        if halted or i == n - 1:
+        if halted or (finalize and i == n - 1):
             for p in list(shorts):
                 cover(p, closes[p])
             for p in PAIRS:
