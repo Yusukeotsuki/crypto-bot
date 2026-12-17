@@ -195,7 +195,9 @@ def study_bitbank(root):
 
 def main(root: Path, target: Path) -> None:
     result = {}
-    for name, fn in (("study", meta.study), ("study_bitbank", study_bitbank), ("robustness", robustness)):
+    from . import filters, rolling, trend_mix                  # 006・007・008 の再実行（数字の再現だけ）
+
+    for name, fn in (("rolling", rolling.study), ("trend_mix", trend_mix.study), ("filters", filters.study)):
         try:
             result[name] = fn(root)
         except Exception:                                      # 途中で止まっても、分かったところまでを残す
