@@ -278,6 +278,10 @@ def cmd_replay_score(args) -> None:
     if not isinstance(decisions, list):
         raise SystemExit(f"{args.decisions} が読めません")
     groups = read_json(args.bundles) if args.bundles else None
+    total = len(key)
+    if args.only_decided:                                  # 判断が出なかったケースは採点から外す
+        decided = {d.get("id") for d in decisions if isinstance(d, dict)}
+        key = [k for k in key if k["id"] in decided]
     res = replay.score(rp, cfg, key, decisions, batch_size=args.batch, groups=groups)
     c = cfg["costs"]
     meta = {"since": args.since, "until": args.until, "notes": [
@@ -294,6 +298,8 @@ def cmd_replay_score(args) -> None:
          [f"ケースは{args.batch}件ずつ束にして渡した。同じ束の別のケースに「その後」が写っていたものがあり、"
           "判断した Claude の一部がそれに気づいて報告した。使っていないとの報告だが、影響は否定できない。"]
          if args.batch > 1 else [])}
+    if args.only_decided and len(key) < total:
+        meta["notes"].append(f"用意した{total}件のうち、判断まで進んだのは{len(key)}件。残りは利用上限に達して判断できなかったため、採点に含めていない。")
     leaked = [r["id"] for r in res["rows"] if r["leak"]]
     if args.bundles and leaked:
         raise SystemExit(f"束の中で時期が重なっているケースがあります: {leaked}")
@@ -331,6 +337,7 @@ def main(argv=None) -> None:
             r.add_argument("--bundle-size", type=int, default=3)
         if name == "replay-score":
             r.add_argument("--bundles", default=None)          # 束の一覧（あれば --batch より優先）
+            r.add_argument("--only-decided", action="store_true")
             r.add_argument("--decisions", default="reports/replay/decisions.json")
             r.add_argument("--batch", type=int, default=5)        # 判断する側に、何件ずつ束にして渡したか
     args = p.parse_args(argv)

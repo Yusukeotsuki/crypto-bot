@@ -43,7 +43,7 @@ jobs:
           if [ "$ROUND" = "2" ]; then
             COMMON="--seed 20261217 --out reports/replay2 --exclude reports/replay/result.json"
             CASES="--gap-days 67"
-            SCORE="--decisions reports/replay2/decisions.json --bundles reports/replay2/bundles.json"
+            SCORE="--decisions reports/replay2/decisions.json --bundles reports/replay2/bundles.json --only-decided"
           else
             COMMON="--seed 1217 --out reports/replay"
             CASES=""
