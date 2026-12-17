@@ -1,6 +1,7 @@
 {
  "cooldowns": {
-  "volume_surge:ltc_jpy": 1797466323031
+  "volume_surge:ltc_jpy": 1797466323031,
+  "volume_surge:xlm_jpy": 1797486105369
  },
  "last_daily": "2026-12-17"
 }
