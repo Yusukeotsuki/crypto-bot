@@ -230,6 +230,62 @@ def cmd_backtest(args) -> None:
     print(md)
 
 
+def _day_ms(text: str) -> int:
+    from datetime import datetime, timezone
+    return int(datetime.strptime(text, "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp() * 1000)
+
+
+def _replay_setup(args):
+    from . import history, replay
+
+    cfg, defs = load_toml("config.toml"), load_toml("signals.toml").get("signal", [])
+    now_ms = int(time.time() * 1000)
+    start_ms, end_ms = _day_ms(args.start), _day_ms(args.end)
+    hist = history.download(history.Store(args.hist), cfg, start_ms, end_ms, now_ms, workers=args.workers,
+                            log=lambda *_: None)
+    cases, key, rp = replay.build_cases(hist, cfg, defs, start_ms, end_ms, _day_ms(args.since), _day_ms(args.until),
+                                        args.n, args.seed)
+    return cfg, cases, key, rp
+
+
+def cmd_replay_cases(args) -> None:
+    """判断テストのケースを作る。どのケースがいつのシグナルかは、公開される場所に書かない。"""
+    cfg, cases, key, rp = _replay_setup(args)
+    out = Path(args.out)
+    write_json(out / "cases.json", cases, indent=None)
+    write_json(Path(args.hist) / "replay_key.json", key)
+    print(f"{len(cases)}件のケースを作りました（{out / 'cases.json'}、{(out / 'cases.json').stat().st_size:,}バイト）")
+
+
+def cmd_replay_score(args) -> None:
+    """判断を採点する。ケースを作り直して、判断に使われたものと同じであることを確かめてから採点する。"""
+    from . import replay
+
+    cfg, cases, key, rp = _replay_setup(args)
+    out = Path(args.out)
+    if read_json(out / "cases.json") != json.loads(json.dumps(cases)):
+        raise SystemExit("作り直したケースが、判断に使われた cases.json と一致しません。採点を中止します。")
+    decisions = read_json(args.decisions)
+    if not isinstance(decisions, list):
+        raise SystemExit(f"{args.decisions} が読めません")
+    res = replay.score(rp, cfg, key, decisions)
+    c = cfg["costs"]
+    meta = {"since": args.since, "until": args.until, "notes": [
+        "ケースには日付を入れず、判断した Claude は結果を知らない状態で判断した。対象期間は、判断した Claude の知識の範囲より後。",
+        "当時のニュースと板は再現できないため渡していない。保有はなし、資産100万円の状態で、1件ずつ独立に判断させた。",
+        "「決まった形」は比較口座と同じ（損切り＝日足の値幅の2倍、利益確定＝4倍、最長10日）。",
+        "「自分の計画」は Claude が決めた損切り・利益確定・量を、本番と同じ上限の確認にかけてから約定させた。"
+        "本番には保有期限がないが、ここでは10日で手仕舞いとした。",
+        "約定は、シグナルを検知した時刻に始まる1時間足の始値。コストは本番と同じ設定"
+        f"（手数料 片道{c['taker_fee_bps'] / 100:g}%、約定のずれ {c['slippage_bps'] / 100:g}%〜{c['slippage_bps_thin'] / 100:g}%、空売りの金利）。",
+        "誤差の目安は標準誤差。平均の差がこれの2倍より小さいときは、偶然でも起こりうる。",
+    ]}
+    write_json(out / "result.json", {"generated_at": iso_jst(int(time.time() * 1000)), **res, "meta": meta}, indent=None)
+    md = replay.to_markdown(res, meta)
+    (out / "result.md").write_text(md, encoding="utf-8")
+    print(md)
+
+
 def main(argv=None) -> None:
     p = argparse.ArgumentParser(prog="cbot", description="仮想通貨の模擬売買（実際の発注はしません）")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -241,5 +297,19 @@ def main(argv=None) -> None:
     b.add_argument("--hist", default="hist")
     b.add_argument("--out", default="reports")
     b.add_argument("--workers", type=int, default=3)
+    for name in ("replay-cases", "replay-score"):
+        r = sub.add_parser(name)
+        r.add_argument("--start", default="2026-06-15")       # 再現を始める日（シグナルの間隔の初期化のため少し前から）
+        r.add_argument("--end", default="2026-12-17")
+        r.add_argument("--since", default="2026-07-01")       # ケースを選ぶ範囲
+        r.add_argument("--until", default="2026-12-01")
+        r.add_argument("--n", type=int, default=100)
+        r.add_argument("--seed", type=int, default=1217)
+        r.add_argument("--hist", default="hist")
+        r.add_argument("--out", default="reports/replay")
+        r.add_argument("--workers", type=int, default=3)
+        if name == "replay-score":
+            r.add_argument("--decisions", default="reports/replay/decisions.json")
     args = p.parse_args(argv)
-    {"tick": cmd_tick, "apply": cmd_apply, "backtest": cmd_backtest}[args.cmd](args)
+    {"tick": cmd_tick, "apply": cmd_apply, "backtest": cmd_backtest,
+     "replay-cases": cmd_replay_cases, "replay-score": cmd_replay_score}[args.cmd](args)

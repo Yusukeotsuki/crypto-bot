@@ -1,0 +1,52 @@
+# 判断の再現テスト。cases でケースを作り、score で判断を採点する。手動で実行する。本番の模擬口座には触れない。
+name: replay
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "cases＝ケースを作る / score＝判断を採点する"
+        type: choice
+        options: [cases, score]
+        default: cases
+permissions:
+  contents: write
+concurrency:
+  group: crypto-bot-backtest
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: 取得済みの過去データを復元
+        uses: actions/cache/restore@v4
+        with:
+          path: hist
+          key: hist-v1-${{ github.run_id }}
+          restore-keys: hist-v1-
+      - run: pip install -r requirements.txt
+      - name: ケースを作る
+        if: inputs.mode == 'cases'
+        run: python -m cbot replay-cases
+      - name: 判断を採点する
+        if: inputs.mode == 'score'
+        run: python -m cbot replay-score
+      - name: 取得した過去データを保存
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: hist
+          key: hist-v1-${{ github.run_id }}
+      - name: 結果を保存
+        run: |
+          git config user.name "crypto-bot"
+          git config user.email "crypto-bot@users.noreply.github.com"
+          git add -A reports
+          git diff --cached --quiet || git commit -m "判断の再現テスト（${{ inputs.mode }}） $(TZ=Asia/Tokyo date '+%F %H:%M')"
+          git pull --rebase --autostash
+          git push

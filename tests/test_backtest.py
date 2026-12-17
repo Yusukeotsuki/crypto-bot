@@ -154,3 +154,73 @@ def test_fetch_candles_caches_only_final_days_and_stops_on_failure(tmp_path):
 def test_day_keys_cover_range_with_margin():
     keys = history.day_keys(T0, T0 + 2 * D)
     assert len(keys) == 5 and keys == sorted(keys)
+
+
+# ---------- 判断の再現テスト ----------
+import json
+import re
+
+from cbot import replay
+
+
+def _cases(n=8):
+    hist = make_hist()
+    return replay.build_cases(hist, CFG, DEFS, T0 + 60 * D, T0 + 90 * D, T0 + 61 * D, T0 + 79 * D, n, seed=7)
+
+
+def test_cases_are_blinded_deterministic_and_point_in_time():
+    cases, key, rp = _cases()
+    again, key2, _ = _cases()
+    assert cases == again and key == key2 and len(cases) == 8
+    text = json.dumps(cases, ensure_ascii=False)
+    assert not re.search(r"20\d\d-\d\d", text) and '"t"' not in text and "outcome" not in text and "std" not in text
+    c, k = cases[0], key[0]
+    assert c["id"] == k["id"] and c["pair"] == k["pair"] and c["hourly_bars"][-1][0] == "H-1" and len(c["hourly_bars"]) == 48
+    # ケースの最後の足は、シグナルの時刻より前に完成した足（その時刻に始まる足は含まない）
+    last_done = [b for b in rp.h[k["pair"]] if b[5] + H <= k["t"]][-1]
+    assert c["hourly_bars"][-1][4] == pytest.approx(last_done[3], rel=1e-5)
+    now_bar = next(b for b in rp.h[k["pair"]] if b[5] == k["t"])
+    assert c["price"] == pytest.approx(now_bar[0], rel=1e-6)          # 現在値はその足の始値
+
+
+def test_score_own_plan_matches_fixed_form_and_handles_skip_and_bad_orders():
+    cases, key, rp = _cases()
+    decisions = []
+    for c, k in zip(cases, key):
+        sign = 1 if k["direction"] == "up" else -1
+        ref = c["ask"] if sign == 1 else c["bid"]
+        atr = c["daily"]["atr20"]
+        decisions.append({"id": c["id"], "action": "open", "side": "long" if sign == 1 else "short", "risk_pct": 1.0,
+                          "stop": ref - sign * 2 * atr, "take_profit": ref + sign * 4 * atr, "score": 50, "reason": "x"})
+    res = replay.score(rp, CFG, key, decisions)
+    for r in res["rows"]:                                      # 同じ損切り・利益確定なら、2通りの採点は一致するはず
+        assert r["own"]["status"] == "決済" and r["own"]["r"] == pytest.approx(r["std_r"], abs=0.03)
+        assert r["taken_std_r"] == r["std_r"]
+    s = res["summary"]
+    assert s["std_taken"]["n"] == 8 and s["std_skipped"]["n"] == 0 and s["own_r"]["avg"] == pytest.approx(s["std_all"]["avg"], abs=0.03)
+
+    decisions[0] = {"id": cases[0]["id"], "action": "skip", "score": 10, "reason": "見送り"}
+    bad = dict(decisions[1]); bad["stop"] = bad["take_profit"]      # 損切りが反対側
+    decisions[1] = bad
+    flip = dict(decisions[2])                                       # シグナルと逆向きに建てる
+    flip["side"] = "short" if flip["side"] == "long" else "long"
+    flip["stop"], flip["take_profit"] = flip["take_profit"], flip["stop"]
+    decisions[2] = flip
+    decisions.pop()                                                 # 最後の1件は判断なし
+    res = replay.score(rp, CFG, key, decisions)
+    rows, c = res["rows"], res["summary"]["counts"]
+    assert rows[0]["action"] == "skip" and rows[0]["own"] is None
+    assert rows[1]["own"]["status"] == "実行せず" and c["上限などで実行されず"] >= 1
+    if key[2]["pair"] in CFG["universe"]["short_allowed"] or flip["side"] == "long":
+        assert rows[2]["taken_std_r"] is not None and rows[2]["taken_std_r"] != rows[2]["std_r"]
+    assert rows[-1]["action"] == "判断なし" and c["判断なし"] == 1 and c["見送り"] == 1
+    md = replay.to_markdown(res, {"since": "a", "until": "b", "notes": ["n"]})
+    assert "選ぶ力" in md and "判断の内訳" in md
+
+
+def test_spearman_and_stats():
+    assert replay.spearman([1, 2, 3, 4], [10, 20, 30, 40]) == 1.0
+    assert replay.spearman([1, 2, 3, 4], [4, 3, 2, 1]) == -1.0
+    assert replay.spearman([1, 1, 2, 2], [5, 5, 5, 5]) is None
+    st = replay._stats([1.0, -1.0, 2.0])
+    assert st["n"] == 3 and st["win_pct"] == 66.7 and st["avg"] == pytest.approx(0.667)

@@ -159,8 +159,9 @@ def run(hist: dict, cfg: dict, defs: list[dict], start_ms: int, end_ms: int, hal
         fired = evaluate(defs, market, None, cooldowns, cfg, T)
         baseline.step(base, fired, market, tickers, cfg, T)
         for f in fired:
-            row = {"time": f["time"], "t": T, "id": f["id"], "label": f["label"], "pair": f["pair"],
-                   "direction": f["direction"], "thin": market[f["pair"]]["ind"]["thin"]}
+            row = {"time": f["time"], "t": T, "id": f["id"], "label": f["label"], "type": f["type"],
+                   "pair": f["pair"], "direction": f["direction"], "facts": f["facts"],
+                   "short_allowed": f["short_allowed"], "thin": market[f["pair"]]["ind"]["thin"]}
             if outcomes:
                 row["outcome"] = signal_outcome(rp, f, T, market, tickers, cfg)
             signals.append(row)
