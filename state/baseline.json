@@ -1,12 +1,27 @@
 {
- "cash": 1000000.0,
- "positions": {},
+ "cash": 923949.2796915689,
+ "positions": {
+  "ltc_jpy": {
+   "side": "long",
+   "qty": 11.6277,
+   "entry": 6532.6392000000005,
+   "entry_net": 6540.478367040001,
+   "stop": 5687.290000000001,
+   "initial_stop": 5687.290000000001,
+   "take_profit": 8184.22,
+   "risk_per_unit": 845.3491999999997,
+   "opened_at": "2026-12-17T09:12:03+09:00",
+   "opened_ms": 1797466323031,
+   "last_check_ms": 1797466323031,
+   "decision": "baseline:volume_surge"
+  }
+ },
  "peak": 1000000.0,
  "halted": false,
  "halted_at": null,
  "started_at": "2026-12-17T08:29:50+09:00",
  "start_equity": 1000000.0,
  "start_btc_price": 7136731.0,
- "fees_paid": 0.0,
+ "fees_paid": 91.15148259100802,
  "trades": []
 }

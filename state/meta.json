@@ -1,4 +1,6 @@
 {
- "cooldowns": {},
+ "cooldowns": {
+  "volume_surge:ltc_jpy": 1797466323031
+ },
  "last_daily": "2026-12-17"
 }
