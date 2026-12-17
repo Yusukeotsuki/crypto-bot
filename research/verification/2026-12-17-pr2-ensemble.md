@@ -54,7 +54,6 @@ Claude 側の計算（`python -m cbot momentum`、GitHub の Actions で実行�
 ## 確認できていないこと
 
 - 先物のデータを使う4条件（資金調達率、建玉、どちらか、両方）の数字。Binance の公開アーカイブと OKX の履歴が必要。今の調べもの用の自動実行には入っておらず、自動実行の変更は持ち主の了承が要るため、今回は足していない。
-- 取り込み後の、1時間ごとの処理での実際の動き（最初の処理で口座が作られ、`state/momentum_comparison.csv` に1行入るはず）。
 - これから先の期間で優位性があるかどうか。それを見るための比較口座。
 
 ## 衝突の解消（`claude/verify-pr2`）
@@ -64,3 +63,9 @@ Claude 側の計算（`python -m cbot momentum`、GitHub の Actions で実行�
 - `tests/test_ensemble.py`：`status.build` に `blend` を名前で渡すように1か所だけ変更。
 - `README.md`、`research/STRATEGIES.md`：両方の記述を残す。
 - Claude 側の追加：`cbot/momentum.py` の `ensemble_weights`、`portfolio_window` と、`reports/momentum.md` の「複数の銘柄をまとめた場合」の表（検証用。口座や判断には使わない）。
+
+## 取り込み後の確認（2026-12-17 17:20）
+
+持ち主の了承を得て `main` に取り込んだ。直後の1時間ごとの処理で、3期間均等の口座が元手100万円で作られた。
+5銘柄とも28日・56日・90日の買い判定は 0/5 で、目標は 0%（すべて現金）。`state/momentum_comparison.csv` に最初の1行が入った。
+ほかの口座の数字とシグナルの判定に変化はない。
