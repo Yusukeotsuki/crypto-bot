@@ -12,7 +12,7 @@
    "risk_per_unit": 845.3491999999997,
    "opened_at": "2026-12-17T09:12:03+09:00",
    "opened_ms": 1797466323031,
-   "last_check_ms": 1797466323031,
+   "last_check_ms": 1797480000000,
    "decision": "baseline:volume_surge"
   }
  },

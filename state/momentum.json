@@ -1,0 +1,70 @@
+{
+ "started_at": "2026-12-17T13:45:16+09:00",
+ "initial": 1000000.0,
+ "last_bar": 1797379200000,
+ "signals": {
+  "btc_jpy": {
+   "weight": 0.0,
+   "on": false,
+   "ret28_pct": -29.07,
+   "day": "2026-12-16"
+  },
+  "xrp_jpy": {
+   "weight": 0.0,
+   "on": false,
+   "ret28_pct": -22.97,
+   "day": "2026-12-16"
+  },
+  "eth_jpy": {
+   "weight": 0.0,
+   "on": false,
+   "ret28_pct": -22.21,
+   "day": "2026-12-16"
+  },
+  "sol_jpy": {
+   "weight": 0.0,
+   "on": false,
+   "ret28_pct": -25.14,
+   "day": "2026-12-16"
+  },
+  "doge_jpy": {
+   "weight": 0.0,
+   "on": false,
+   "ret28_pct": -23.87,
+   "day": "2026-12-16"
+  }
+ },
+ "trades": [],
+ "pairs": {
+  "btc_jpy": {
+   "cash": 200000.0,
+   "units": 0.0,
+   "start_cash": 200000.0,
+   "start_price": 7307739.0
+  },
+  "xrp_jpy": {
+   "cash": 200000.0,
+   "units": 0.0,
+   "start_cash": 200000.0,
+   "start_price": 120.788
+  },
+  "eth_jpy": {
+   "cash": 200000.0,
+   "units": 0.0,
+   "start_cash": 200000.0,
+   "start_price": 226803.0
+  },
+  "sol_jpy": {
+   "cash": 200000.0,
+   "units": 0.0,
+   "start_cash": 200000.0,
+   "start_price": 9026.1
+  },
+  "doge_jpy": {
+   "cash": 200000.0,
+   "units": 0.0,
+   "start_cash": 200000.0,
+   "start_price": 7.313
+  }
+ }
+}
