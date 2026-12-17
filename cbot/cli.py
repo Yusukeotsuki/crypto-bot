@@ -89,7 +89,7 @@ def _snapshot(market: dict, tickers: dict, acct: Account, base: Account, pending
     }
 
 
-def _momentum_step(client, cfg: dict, tickers: dict, now_ms: int) -> tuple[dict | None, list]:
+def _momentum_step(client, cfg: dict, tickers: dict, now_ms: int) -> tuple[dict | None, list, bool]:
     """「勢い」だけの比較口座。日足が1本増えたとき（1日1回）だけ判定して売買する。"""
     from datetime import datetime, timezone
 
@@ -97,10 +97,10 @@ def _momentum_step(client, cfg: dict, tickers: dict, now_ms: int) -> tuple[dict 
     if state is None:
         pairs = [p for p in cfg["universe"]["always"] if p in tickers]
         if not pairs:
-            return None, []
+            return None, [], False
         state = momo.fresh(cfg, pairs, tickers, now_ms)
     last_bar = now_ms // D * D - D                          # 直近に完成した日足の開始時刻
-    events = []
+    events, before = [], state.get("last_bar")
     if state.get("last_bar") != last_bar:
         year = datetime.fromtimestamp(now_ms / 1000, timezone.utc).year
         try:
@@ -113,7 +113,12 @@ def _momentum_step(client, cfg: dict, tickers: dict, now_ms: int) -> tuple[dict 
         except BitbankError as e:
             print(f"勢いの口座: データが取れなかったため、次回に回します（{e}）")
     write_json(MOMO, state)
-    return state, events
+    updated = state.get("last_bar") != before               # 判定が新しくなったら記録を保存する
+    if updated:
+        print("勢いの判定:", "、".join(
+            f"{p} {'判定待ち' if v.get('weight') is None else format(v['weight'] * 100, '.0f') + '%'}"
+            for p, v in state["signals"].items()))
+    return state, events, updated
 
 
 def _payload(fired: list[dict], now_ms: int) -> str:
@@ -153,7 +158,7 @@ def cmd_tick(args) -> None:
     # 3. シグナル判定（機械的）と、比較口座の売買
     fired = evaluate(defs, market, acct, meta["cooldowns"], cfg, now_ms)
     events["baseline"] += baseline.step(base, fired, market, tickers, cfg, now_ms)
-    momo_state, momo_events = _momentum_step(client, cfg, tickers, now_ms)
+    momo_state, momo_events, momo_updated = _momentum_step(client, cfg, tickers, now_ms)
 
     # 4. 判断待ちのシグナルを整理
     handled = {k for r in applied for k in r.get("signals", [])}
@@ -168,7 +173,8 @@ def cmd_tick(args) -> None:
     # 5. 記録
     today = iso_jst(now_ms)[:10]
     daily = meta.get("last_daily") != today
-    changed = bool(fired or applied or events["claude"] or events["baseline"] or momo_events or daily or first_run
+    changed = bool(fired or applied or events["claude"] or events["baseline"] or momo_events or momo_updated
+                   or daily or first_run
                    or len(pending) != len(read_json(PENDING, [])))
     meta["last_daily"] = today
     acct.save(ACCOUNT), base.save(BASELINE), write_json(META, meta), write_json(PENDING, pending)
