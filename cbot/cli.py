@@ -13,15 +13,16 @@ import os
 import time
 from pathlib import Path
 
-from . import baseline, status
+from . import baseline, momo, status
 from .account import Account
-from .bitbank import Bitbank, fetch_market
+from .bitbank import Bitbank, BitbankError, _merge, fetch_market
 from .decisions import apply_pending, recent
-from .market import build
+from .market import build, completed
 from .signals import evaluate
-from .util import H, fmt_jst, iso_jst, load_toml, parse_iso_ms, read_json, write_json
+from .util import D, H, fmt_jst, iso_jst, load_toml, parse_iso_ms, read_json, write_json
 
 ACCOUNT, BASELINE, META = "state/account.json", "state/baseline.json", "state/meta.json"
+MOMO = "state/momentum.json"
 PENDING, LOG, SNAPSHOT = "signals/pending.json", "signals/log.jsonl", "data/snapshot.json"
 SIGNAL_TTL_H = 3
 
@@ -62,7 +63,7 @@ def _account_view(a: Account, tickers: dict) -> dict:
 
 
 def _snapshot(market: dict, tickers: dict, acct: Account, base: Account, pending: list, cfg: dict,
-              now_ms: int) -> dict:
+              now_ms: int, momo_state: dict | None = None) -> dict:
     pairs = {}
     for pair, m in market.items():
         pairs[pair] = {
@@ -81,8 +82,38 @@ def _snapshot(market: dict, tickers: dict, acct: Account, base: Account, pending
         "btc_hold_return_pct": round((btc / btc0 - 1) * 100, 2) if btc0 and btc else None,
         "limits": cfg["limits"], "costs": cfg["costs"],
         "recent_decisions": recent(n=5),
+        "momentum": {"note": "1日1回の「勢い」の判定。weight は0〜1で、直近28日の騰落率が過去1年の上位3分の1に入った日が、"
+                             "直近5日のうちどれだけあったか。買いだけの判定で、空売りの材料ではない。",
+                     "pairs": (momo_state or {}).get("signals", {})},
         "pairs": pairs,
     }
+
+
+def _momentum_step(client, cfg: dict, tickers: dict, now_ms: int) -> tuple[dict | None, list]:
+    """「勢い」だけの比較口座。日足が1本増えたとき（1日1回）だけ判定して売買する。"""
+    from datetime import datetime, timezone
+
+    state = read_json(MOMO)
+    if state is None:
+        pairs = [p for p in cfg["universe"]["always"] if p in tickers]
+        if not pairs:
+            return None, []
+        state = momo.fresh(cfg, pairs, tickers, now_ms)
+    last_bar = now_ms // D * D - D                          # 直近に完成した日足の開始時刻
+    events = []
+    if state.get("last_bar") != last_bar:
+        year = datetime.fromtimestamp(now_ms / 1000, timezone.utc).year
+        try:
+            daily = {p: completed(_merge(client.candles(p, "1day", str(y)) for y in (year - 2, year - 1, year)), D, now_ms)
+                     for p in state["pairs"]}
+            events = momo.step(state, daily, tickers, cfg, now_ms, last_bar)
+            if events is None:
+                print("勢いの口座: 日足がまだそろっていないため、次回に回します")
+                events = []
+        except BitbankError as e:
+            print(f"勢いの口座: データが取れなかったため、次回に回します（{e}）")
+    write_json(MOMO, state)
+    return state, events
 
 
 def _payload(fired: list[dict], now_ms: int) -> str:
@@ -99,7 +130,8 @@ def cmd_tick(args) -> None:
     cfg, defs = load_toml("config.toml"), load_toml("signals.toml").get("signal", [])
     now_ms = int(time.time() * 1000)
     held = set((read_json(ACCOUNT) or {}).get("positions", {})) | set((read_json(BASELINE) or {}).get("positions", {}))
-    fetched = fetch_market(Bitbank(), cfg, now_ms, tuple(sorted(held)))
+    client = Bitbank()
+    fetched = fetch_market(client, cfg, now_ms, tuple(sorted(held)))
     tickers, market = fetched["tickers"], build(fetched, cfg, now_ms)
     turnover = {p: m["ind"]["turnover_24h_jpy"] for p, m in market.items()}
     btc = tickers["btc_jpy"]["last"]
@@ -121,6 +153,7 @@ def cmd_tick(args) -> None:
     # 3. シグナル判定（機械的）と、比較口座の売買
     fired = evaluate(defs, market, acct, meta["cooldowns"], cfg, now_ms)
     events["baseline"] += baseline.step(base, fired, market, tickers, cfg, now_ms)
+    momo_state, momo_events = _momentum_step(client, cfg, tickers, now_ms)
 
     # 4. 判断待ちのシグナルを整理
     handled = {k for r in applied for k in r.get("signals", [])}
@@ -135,18 +168,18 @@ def cmd_tick(args) -> None:
     # 5. 記録
     today = iso_jst(now_ms)[:10]
     daily = meta.get("last_daily") != today
-    changed = bool(fired or applied or events["claude"] or events["baseline"] or daily or first_run
+    changed = bool(fired or applied or events["claude"] or events["baseline"] or momo_events or daily or first_run
                    or len(pending) != len(read_json(PENDING, [])))
     meta["last_daily"] = today
     acct.save(ACCOUNT), base.save(BASELINE), write_json(META, meta), write_json(PENDING, pending)
-    write_json(SNAPSHOT, _snapshot(market, tickers, acct, base, pending, cfg, now_ms), indent=None)
+    write_json(SNAPSHOT, _snapshot(market, tickers, acct, base, pending, cfg, now_ms, momo_state), indent=None)
     if changed:
         eq_path = Path("state/equity.csv")
         if not eq_path.exists():
             eq_path.write_text("time,claude,baseline,btc_price\n", encoding="utf-8")
         with open(eq_path, "a", encoding="utf-8") as f:
             f.write(f"{iso_jst(now_ms)},{acct.equity(tickers):.0f},{base.equity(tickers):.0f},{btc:.0f}\n")
-    status.write("STATUS.md", status.build(acct, base, tickers, pending, _load_log(), recent(n=5), now_ms))
+    status.write("STATUS.md", status.build(acct, base, tickers, pending, _load_log(), recent(n=5), now_ms, momo_state))
 
     print(f"{fmt_jst(now_ms)} 対象 {len(market)}銘柄: {', '.join(market)}")
     print(f"資産 Claude {acct.equity(tickers):,.0f}円 / 比較 {base.equity(tickers):,.0f}円 / BTC {btc:,.0f}円")
@@ -155,9 +188,11 @@ def cmd_tick(args) -> None:
     for name, evs in events.items():
         for e in evs:
             print(f"約定（{name}）:", e)
+    for e in momo_events:
+        print("約定（勢いの口座）:", e)
     for r in applied:
         print("判断を適用:", r["file"], r["outcomes"])
-    if not (fired or applied or events["claude"] or events["baseline"]):
+    if not (fired or applied or events["claude"] or events["baseline"] or momo_events):
         print("シグナル・約定・判断の適用はありませんでした")
     Path(".tick_payload.txt").write_text(_payload(fired, now_ms) if fired else "", encoding="utf-8")
     _outputs(fired=bool(fired), commit=changed)
@@ -173,7 +208,7 @@ def cmd_apply(args) -> None:
     handled = {k for r in applied for k in r.get("signals", [])}
     pending = [s for s in read_json(PENDING, []) if s["key"] not in handled]
     acct.save(ACCOUNT), write_json(PENDING, pending)
-    status.write("STATUS.md", status.build(acct, base, tickers, pending, _load_log(), recent(n=5), now_ms))
+    status.write("STATUS.md", status.build(acct, base, tickers, pending, _load_log(), recent(n=5), now_ms, read_json(MOMO)))
     for r in applied:
         print("判断を適用:", r["file"])
         for o in r["outcomes"]:

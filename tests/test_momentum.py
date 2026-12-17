@@ -67,3 +67,55 @@ def test_tranches_volatility_scaling_and_summary():
     md = mo.to_markdown({"btc_jpy": r}, {"btc_jpy": mo.grid(series(), 0.0015)}, [("全体", "1970-01-01", "2100-01-01")], "x")
     assert "枚数換算" in md and "将来を保証しない" in md
     assert mo.run_asset(series(n=300), 0.0015) is None               # 日数が足りなければ結果を作らない
+
+
+# ---------- 「勢い」だけの比較口座 ----------
+from pathlib import Path
+
+from cbot import momo, status
+from cbot.account import Account
+from cbot.util import load_toml
+
+CFG = load_toml(Path(__file__).resolve().parents[1] / "config.toml")
+
+
+def _tick(price):
+    return {"bid": price * 0.9999, "ask": price * 1.0001, "last": price, "vol": 1000.0, "ts": 0}
+
+
+def test_momentum_account_trades_once_per_daily_bar_toward_the_judged_weight():
+    up = [[100.0 * 1.004 ** i, 0, 0, 100.0 * 1.004 ** (i + 1), 1.0, i * D] for i in range(420)]      # 上げが加速し続ける
+    for i in range(380, 420):
+        up[i][3] = up[i - 1][3] * 1.03
+        up[i][0] = up[i - 1][3]
+    flat, price = [], 100.0                                                                           # 上げたあと、下げ続ける
+    for i in range(420):
+        nxt = price * (1.001 if i < 380 else 0.99)
+        flat.append([price, 0, 0, nxt, 1.0, i * D])
+        price = nxt
+    short = up[-100:]                                                                                 # 日数が足りない
+    last_bar, now = 419 * D, 420 * D + 7 * 60_000
+    tickers = {"btc_jpy": _tick(up[-1][3]), "eth_jpy": _tick(flat[-1][3]), "sol_jpy": _tick(up[-1][3])}
+    st = momo.fresh(CFG, ["btc_jpy", "eth_jpy", "sol_jpy"], tickers, now)
+    assert momo.step(st, {"btc_jpy": up[:-1], "eth_jpy": flat, "sol_jpy": short}, tickers, CFG, now, last_bar) is None
+    assert st["last_bar"] is None                              # 日足がそろうまで何もしない
+    ev = momo.step(st, {"btc_jpy": up, "eth_jpy": flat, "sol_jpy": short}, tickers, CFG, now, last_bar)
+    assert [e["pair"] for e in ev] == ["btc_jpy"] and ev[0]["side"] == "買い" and ev[0]["weight"] == 1.0
+    a = st["pairs"]["btc_jpy"]
+    per = 1_000_000 / 3
+    assert a["cash"] == pytest.approx(0, abs=1) and a["units"] * up[-1][3] == pytest.approx(per, rel=0.003)   # コストのぶんだけ少ない
+    assert a["units"] * tickers["btc_jpy"]["ask"] * 1.0005 * 1.001 == pytest.approx(per, rel=1e-9)
+    assert st["pairs"]["eth_jpy"]["units"] == 0 and st["signals"]["eth_jpy"]["weight"] == 0
+    assert st["signals"]["sol_jpy"]["weight"] is None and st["pairs"]["sol_jpy"]["cash"] == pytest.approx(per)
+    v = momo.view(st, tickers)
+    assert v["equity"] == pytest.approx(1_000_000, rel=0.002) and len(v["rows"]) == 3
+    # 価格が下がって判定が0になったら、次の日足で売る
+    down = up + [[up[-1][3], 0, 0, up[-1][3] * 0.5, 1.0, 420 * D]]
+    for k in range(1, 6):
+        down.append([down[-1][3], 0, 0, down[-1][3] * 0.9, 1.0, (420 + k) * D])
+    t2 = dict(tickers, btc_jpy=_tick(down[-1][3]))
+    grow = lambda bars: bars + [[bars[-1][3], 0, 0, bars[-1][3], 1.0, bars[-1][5] + (k + 1) * D] for k in range(6)]
+    ev = momo.step(st, {"btc_jpy": down, "eth_jpy": grow(flat), "sol_jpy": grow(short)}, t2, CFG, now + 6 * D, 425 * D)
+    assert ev and ev[0]["side"] == "売り" and st["pairs"]["btc_jpy"]["units"] == pytest.approx(0)
+    text = status.build(Account.fresh(CFG, now, 100.0), Account.fresh(CFG, now, 100.0), t2, [], [], [], now, st)
+    assert "「勢い」だけで機械的に売買" in text and "判定待ち" in text and "枚数換算" in text

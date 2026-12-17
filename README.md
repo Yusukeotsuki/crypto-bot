@@ -28,9 +28,11 @@
 - 1回の注文は、その銘柄の24時間売買代金の1%まで
 - 資産が最高値から15%減で新規の損失上限を半分に、30%減で全部手仕舞いして停止
 
-## 比較のための2本
+## 比較のための3本
 
 - **シグナルに機械的に従う口座**：判断を挟まず、シグナルが出たら決まった形で売買する
+- **「勢い」だけで機械的に売買する口座**：1日1回、直近28日の騰落率が過去1年の上位3分の1に入った日だけ、
+  資金の5分の1を買って5日間持つ。空売りはしない。過去データでの検証は `reports/momentum.md`
 - **BTCを買って持つだけ**
 
 Claude の判断がこれらより良いのか悪いのかを、同じ期間で比べます。
@@ -64,6 +66,7 @@ GitHub のリポジトリの Settings → Secrets and variables → Actions に�
 | `cbot/account.py` | 模擬口座と上限 |
 | `cbot/decisions.py` | 判断の検証と適用 |
 | `cbot/baseline.py` | 比較用の機械的な口座 |
+| `cbot/momentum.py` `cbot/momo.py` | 「勢い」の検証と、その比較口座 |
 | `cbot/status.py` | STATUS.md の作成 |
 | `cbot/history.py` `cbot/backtest.py` | 過去データの取得と再現 |
 | `data/snapshot.json` | 最新の市場データと口座の状況（判断の材料） |

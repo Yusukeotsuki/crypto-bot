@@ -285,6 +285,9 @@ class FakeBitbank:
     def depth(self, pair):
         return {"bids": [[99.9, 5.0]], "asks": [[100.1, 4.0]]}
 
+    def candles(self, pair, ctype, key):          # 長い日足は返さない（「勢い」の口座は判定待ちのまま）
+        return []
+
 
 def test_tick_end_to_end_records_signal_and_applies_a_decision(tmp_path, monkeypatch):
     for f in ("config.toml", "signals.toml"):

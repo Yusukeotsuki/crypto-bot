@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from . import momo
 from .account import Account
 from .util import fmt_jst, parse_iso_ms
 
@@ -31,7 +32,7 @@ def _when(text) -> str:
 
 
 def build(acct: Account, base: Account, tickers: dict, pending: list, log: list, decisions: list,
-          now_ms: int) -> str:
+          now_ms: int, momo_state: dict | None = None) -> str:
     eq, beq = acct.equity(tickers), base.equity(tickers)
     start = acct.s["start_equity"]
     btc0, btc = acct.s.get("start_btc_price"), tickers.get("btc_jpy", {}).get("last")
@@ -43,11 +44,24 @@ def build(acct: Account, base: Account, tickers: dict, pending: list, log: list,
     L += ["## 資産", "", "| | 資産 | 開始からの損益 |", "|---|---|---|",
           f"| Claudeの判断 | {_yen(eq)} | {_pct((eq / start - 1) * 100)} |",
           f"| 比較：シグナルに機械的に従う | {_yen(beq)} | {_pct((beq / base.s['start_equity'] - 1) * 100)} |"]
+    mv = momo.view(momo_state, tickers) if momo_state else None
+    if mv:
+        L.append(f"| 比較：「勢い」だけで機械的に売買 | {_yen(mv['equity'])} | {_pct(mv['return_pct'])} |")
     if btc0 and btc:
         L.append(f"| 比較：BTCを買って持つだけ | {_yen(start * btc / btc0)} | {_pct((btc / btc0 - 1) * 100)} |")
     L += ["", f"現金 {_yen(acct.s['cash'])}、最高値からの下落 {acct.drawdown_pct(eq):.1f}%、"
               f"これまでの手数料 {_yen(acct.s['fees_paid'])}", ""]
 
+    if mv:
+        L += ["## 「勢い」の判定（1日1回）", "",
+              f"開始: {_when(momo_state['started_at'])}。直近28日の騰落率が過去1年の上位3分の1に入った日だけ、資金の5分の1を買って5日間持つ。",
+              "", "| 銘柄 | 持つ割合の判定 | 直近28日の騰落率 | 実際の持ち高 | 持ち続けた場合との差（枚数換算） |", "|---|---|---|---|---|"]
+        for r in mv["rows"]:
+            w = "判定待ち" if r["weight"] is None else f"{r['weight'] * 100:.0f}%"
+            ret = "–" if r["ret28_pct"] is None else _pct(r["ret28_pct"])
+            vs = "–" if r["vs_hold_pct"] is None else _pct(r["vs_hold_pct"])
+            L.append(f"| {r['pair']} | {w} | {ret} | {r['holding_pct']:.0f}% | {vs} |")
+        L.append("")
     L += ["## 保有中", ""]
     if acct.positions:
         L += ["| 銘柄 | 向き | 数量 | 建値 | 現在値 | 含み損益 | 損切り | 利益確定 | 建てた時刻 |", "|---|---|---|---|---|---|---|---|---|"]
