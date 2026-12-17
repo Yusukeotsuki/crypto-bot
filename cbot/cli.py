@@ -2,6 +2,7 @@
 
   python -m cbot tick     毎時の処理：データ取得 → 損切りの執行 → 判断の適用 → シグナル判定 → 記録
   python -m cbot apply    判断ファイルが届いたときの処理：判断の適用だけを行う
+  python -m cbot backtest 過去データでの再現：シグナルに機械的に従う口座の成績を出す（本番の口座には触れない）
 """
 
 from __future__ import annotations
@@ -182,10 +183,63 @@ def cmd_apply(args) -> None:
     _outputs(commit=bool(applied))
 
 
+def cmd_backtest(args) -> None:
+    """過去データでの再現。結果は reports/ に書く。本番の口座（state/）には触れない。"""
+    from datetime import datetime, timezone
+
+    from . import backtest as bt
+    from . import history
+
+    cfg, defs = load_toml("config.toml"), load_toml("signals.toml").get("signal", [])
+    now_ms = int(time.time() * 1000)
+    day = lambda s: int(datetime.strptime(s, "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp() * 1000)
+    start_ms = day(args.start)
+    end_ms = day(args.end) if args.end else now_ms // (24 * H) * (24 * H)      # きょうの0時（UTC）まで
+    hist = history.download(history.Store(args.hist), cfg, start_ms, end_ms, now_ms, workers=args.workers)
+    print(f"再現を開始: {args.start} 〜 {iso_jst(end_ms)[:10]}、{len(hist['hourly'])}銘柄")
+    res = bt.run(hist, cfg, defs, start_ms, end_ms)
+    summary = bt.summarize(res)
+    nohalt = None
+    if res["halted_at"]:
+        nohalt = bt.summarize(bt.run(hist, cfg, defs, start_ms, end_ms, halt=False, outcomes=False))
+    c, b = cfg["costs"], cfg.get("backtest", {})
+    notes = hist["notes"] + [
+        "時刻 T の判定には T より前に完成した足だけを使い、売買は T に始まる1時間足の始値で約定させている（先読みなし）。",
+        f"コスト: 手数料 片道{c['taker_fee_bps'] / 100:g}%（BTCは{c['taker_fee_bps_override'].get('btc_jpy', c['taker_fee_bps']) / 100:g}%）、"
+        f"約定のずれ {c['slippage_bps'] / 100:g}%（薄い銘柄 {c['slippage_bps_thin'] / 100:g}%）、空売りの金利 1日{c['short_interest_daily_bps'] / 100:g}%。",
+        f"過去の売値・買値の差は記録がないため、{b.get('spread_bps', 2) / 100:g}%（薄い銘柄 {b.get('spread_bps_thin', 20) / 100:g}%）と想定した。",
+        "損切りと利益確定は1時間足の高値・安値で判定し、同じ足で両方に届いた場合は損切りを先とした。",
+        "シグナルの条件や損切りの幅は、この結果を見る前に決めたもの。結果を見て条件を直すと、過去への当てはめすぎになる。",
+        "税金は入っていない。",
+    ]
+    check = bt.data_check(hist)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    write_json(out / "backtest.json", {"generated_at": iso_jst(now_ms), "summary": summary, "summary_no_halt": nohalt,
+                                       "data_check": check, "notes": notes, "curve": res["curve"],
+                                       "trades": res["trades"]}, indent=None)
+    with open(out / "backtest_signals.csv", "w", encoding="utf-8") as f:
+        f.write("time,pair,signal,direction,thin,status,side,r,why,hours\n")
+        for s in res["signals"]:
+            o = s.get("outcome") or {}
+            f.write(",".join(str(x) for x in (s["time"], s["pair"], s["id"], s["direction"] or "", int(s["thin"]),
+                                               o.get("status", "対象外"), o.get("side", ""), o.get("r", ""),
+                                               o.get("why", ""), o.get("hours", ""))) + "\n")
+    md = bt.to_markdown(summary, check, notes, nohalt, cfg)
+    (out / "backtest.md").write_text(md, encoding="utf-8")
+    print(md)
+
+
 def main(argv=None) -> None:
     p = argparse.ArgumentParser(prog="cbot", description="仮想通貨の模擬売買（実際の発注はしません）")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("tick")
     sub.add_parser("apply")
+    b = sub.add_parser("backtest")
+    b.add_argument("--start", default="2025-01-01")
+    b.add_argument("--end", default=None)
+    b.add_argument("--hist", default="hist")
+    b.add_argument("--out", default="reports")
+    b.add_argument("--workers", type=int, default=3)
     args = p.parse_args(argv)
-    {"tick": cmd_tick, "apply": cmd_apply}[args.cmd](args)
+    {"tick": cmd_tick, "apply": cmd_apply, "backtest": cmd_backtest}[args.cmd](args)

@@ -19,14 +19,16 @@ class Account:
         self.s, self.cfg = state, cfg
 
     @classmethod
+    def fresh(cls, cfg: dict, now_ms: int, btc_price: float | None = None) -> "Account":
+        cash = float(cfg["account"]["initial_cash"])
+        return cls({"cash": cash, "positions": {}, "peak": cash, "halted": False, "halted_at": None,
+                    "started_at": iso_jst(now_ms), "start_equity": cash, "start_btc_price": btc_price,
+                    "fees_paid": 0.0, "trades": []}, cfg)
+
+    @classmethod
     def load(cls, path, cfg: dict, now_ms: int, btc_price: float | None = None) -> "Account":
         state = read_json(path)
-        if state is None:
-            cash = float(cfg["account"]["initial_cash"])
-            state = {"cash": cash, "positions": {}, "peak": cash, "halted": False, "halted_at": None,
-                     "started_at": iso_jst(now_ms), "start_equity": cash, "start_btc_price": btc_price,
-                     "fees_paid": 0.0, "trades": []}
-        return cls(state, cfg)
+        return cls.fresh(cfg, now_ms, btc_price) if state is None else cls(state, cfg)
 
     def save(self, path) -> None:
         write_json(path, self.s)

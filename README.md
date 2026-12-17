@@ -35,6 +35,15 @@
 
 Claude の判断がこれらより良いのか悪いのかを、同じ期間で比べます。
 
+## 過去データでの再現（バックテスト）
+
+GitHub の Actions → backtest → Run workflow で実行します。結果は `reports/backtest.md` に出ます。
+
+- 出るのは「シグナルに機械的に従った場合」と「BTCを持ち続けた場合」の成績です。Claude の判断の成績ではありません
+  （板、ニュース、判断そのものは、過去にさかのぼって再現できないため）。
+- 時刻 T の判定には T より前に完成した足だけを使い、T に始まる足の始値で約定させます（先読みなし）。コスト込み。
+- 本番の模擬口座（`state/`）には触れません。
+
 ## Claude を起動するための設定
 
 GitHub のリポジトリの Settings → Secrets and variables → Actions に、次の2つを登録します。
@@ -56,6 +65,7 @@ GitHub のリポジトリの Settings → Secrets and variables → Actions に�
 | `cbot/decisions.py` | 判断の検証と適用 |
 | `cbot/baseline.py` | 比較用の機械的な口座 |
 | `cbot/status.py` | STATUS.md の作成 |
+| `cbot/history.py` `cbot/backtest.py` | 過去データの取得と再現 |
 | `data/snapshot.json` | 最新の市場データと口座の状況（判断の材料） |
 | `decisions/pending/` | Claude が置く判断。適用後は `decisions/applied/` に結果つきで移る |
 | `signals/` | 判断待ちのシグナルと、過去のシグナルの記録 |

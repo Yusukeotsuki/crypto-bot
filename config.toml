@@ -40,3 +40,7 @@ risk_pct = 1.0
 stop_atr = 2.0
 target_atr = 4.0
 max_hold_days = 10
+
+[backtest]                      # 過去データでの再現だけで使う想定値
+spread_bps = 2                  # 売値と買値の差（過去の記録がないための想定）0.02%
+spread_bps_thin = 20            # 売買の薄い銘柄は 0.20%
