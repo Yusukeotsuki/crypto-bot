@@ -7,7 +7,7 @@
 | Claude の判断（シグナルで起動） | 持ち主 | Claude | 判断の再現テスト2回。選ぶ力はまだ確認できていない | 運用中 | `PLAYBOOK.md` | `reports/replay2/result.md` |
 | シグナルに機械的に従う | Claude | Claude | まだ | 比較口座 | `cbot/baseline.py` | `reports/backtest.md` |
 | 勢い（日足版：28日、上位3分の1、5日保有） | Codex | Claude | 済。Codex のドル建ての検証と、Claude の円建ての検証が近い水準 | 比較口座、判断材料 | `cbot/momentum.py`、`cbot/momo.py` | `reports/momentum.md` |
-| 勢い（上限付き5枠、1時間ごとに損切り） | Codex | Codex | 済。数字は再現できた。持ち高が小さく、優位性の証拠としては弱い | PR #1。取り込みは持ち主の判断待ち | `cbot/momentum_account.py` | `research/verification/2026-12-17-pr1-momentum-risk.md` |
+| 勢い（上限付き5枠、1時間ごとに損切り） | Codex | Codex | 済。数字は再現できた。持ち高が小さく、優位性の証拠としては弱い | 比較口座（2026-12-17 に取り込み） | `cbot/momentum_account.py` | `research/verification/2026-12-17-pr1-momentum-risk.md` |
 | 相場の状態で戦略を切り替える | Codex | まだ | まだ | 提案 | `research/proposals/001-regime-switching.md` | これから |
 | 先物の過熱度（資金調達率、建玉、先物と現物の差） | Codex | まだ | まだ | 提案。データが取れることは確認済み | `cbot/derivs.py` | `reports/derivatives_probe.md` |
 | オンチェーンの資金流入 | Codex | まだ | まだ | 提案。データの提供元が未定 | — | — |
