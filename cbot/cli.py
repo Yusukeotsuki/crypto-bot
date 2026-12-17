@@ -13,7 +13,7 @@ import os
 import time
 from pathlib import Path
 
-from . import baseline, ensemble, history, momo, status
+from . import baseline, ensemble, history, momo, outlook, status
 from .account import Account
 from .bitbank import Bitbank, BitbankError, _merge, fetch_market
 from .decisions import apply_pending, recent
@@ -27,6 +27,7 @@ MOMO = "state/momentum.json"
 MOMENTUM_RISK = "state/momentum_risk.json"
 BLEND = "state/momentum_ensemble.json"
 FORWARD, FORWARD_MODEL = "state/forward.json", "state/forward_model.txt"
+OUTLOOK_DIR, OUTLOOK_SCORE = "outlook", "state/outlook_score.json"
 PENDING, LOG, SNAPSHOT = "signals/pending.json", "signals/log.jsonl", "data/snapshot.json"
 SIGNAL_TTL_H = 3
 
@@ -251,9 +252,19 @@ def cmd_tick(args) -> None:
                    or daily or first_run
                    or len(pending) != len(read_json(PENDING, [])))
     meta["last_daily"] = today
+    # 毎朝の相場観（Claude が outlook/ に書く）。ここでは読んで、形を確かめ、予想を採点するだけ
+    ol_items = outlook.load_all(Path(OUTLOOK_DIR))
+    ol_latest = outlook.latest(ol_items, now_ms)
+    ol_score = outlook.score(ol_items, {p: market[p]["daily"] for p in ("btc_jpy", "eth_jpy") if p in market})
+    ol_key = [ol_latest["data"]["written_at"] if ol_latest else None, ol_score["scored"], ol_score["unreadable"]]
+    ol_changed = meta.get("outlook_seen") != ol_key
+    meta["outlook_seen"] = ol_key
     acct.save(ACCOUNT), base.save(BASELINE), write_json(META, meta), write_json(PENDING, pending)
+    write_json(OUTLOOK_SCORE, ol_score)
     write_json(MOMENTUM_RISK, risk_mom.s)
-    write_json(SNAPSHOT, _snapshot(market, tickers, acct, base, pending, cfg, now_ms, momo_state), indent=None)
+    snap = _snapshot(market, tickers, acct, base, pending, cfg, now_ms, momo_state)
+    snap["outlook"] = outlook.brief(ol_latest)
+    write_json(SNAPSHOT, snap, indent=None)
     if momo_updated and blend and momo_state["last_bar"] == blend["last_bar"]:
         path = Path("state/momentum_comparison.csv")
         if not path.exists():
@@ -270,7 +281,8 @@ def cmd_tick(args) -> None:
         with open(eq_path, "a", encoding="utf-8") as f:
             f.write(f"{iso_jst(now_ms)},{acct.equity(tickers):.0f},{base.equity(tickers):.0f},{btc:.0f}\n")
     status.write("STATUS.md", status.build(acct, base, tickers, pending, _load_log(), recent(n=5), now_ms,
-                                           momo_state, risk_mom.summary(tickers), blend, forward=fw))
+                                           momo_state, risk_mom.summary(tickers), blend, forward=fw,
+                                           outlook=(ol_latest, ol_score)))
 
     print(f"{fmt_jst(now_ms)} 対象 {len(market)}銘柄: {', '.join(market)}")
     print(f"資産 Claude {acct.equity(tickers):,.0f}円 / 比較 {base.equity(tickers):,.0f}円 / BTC {btc:,.0f}円")
@@ -290,7 +302,19 @@ def cmd_tick(args) -> None:
     if not (fired or applied or events["claude"] or events["baseline"] or momo_events or blend_events or risk_changed):
         print("シグナル・約定・判断の適用はありませんでした")
     Path(".tick_payload.txt").write_text(_payload(fired, now_ms) if fired else "", encoding="utf-8")
-    _outputs(fired=bool(fired), commit=changed or risk_changed or fw_updated)
+    _outputs(fired=bool(fired), commit=changed or risk_changed or fw_updated or ol_changed)
+
+
+def cmd_outlook_check(args) -> None:
+    """outlook/ の相場観の形を確かめる。問題があれば一覧を出して、終了コード1で終わる。"""
+    items = outlook.load_all(Path(OUTLOOK_DIR))
+    bad = [x for x in items if x["errors"]]
+    for x in items[-5:]:
+        print(x["file"], "→", "形は正しい" if not x["errors"] else "、".join(x["errors"]))
+    if not items:
+        print("相場観のファイルはまだありません")
+    if bad:
+        raise SystemExit(1)
 
 
 def cmd_apply(args) -> None:
@@ -306,7 +330,9 @@ def cmd_apply(args) -> None:
     state = read_json(MOMENTUM_RISK)
     summary = RiskMomentum(cfg, now_ms, state).summary(tickers) if state else None
     status.write("STATUS.md", status.build(acct, base, tickers, pending, _load_log(), recent(n=5), now_ms,
-                                           read_json(MOMO), summary, read_json(BLEND), forward=read_json(FORWARD)))
+                                           read_json(MOMO), summary, read_json(BLEND), forward=read_json(FORWARD),
+                                           outlook=(outlook.latest(outlook.load_all(Path(OUTLOOK_DIR)), now_ms),
+                                                    read_json(OUTLOOK_SCORE))))
     for r in applied:
         print("判断を適用:", r["file"])
         for o in r["outcomes"]:
@@ -576,6 +602,7 @@ def main(argv=None) -> None:
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("tick")
     sub.add_parser("apply")
+    sub.add_parser("outlook-check")
     b = sub.add_parser("backtest")
     b.add_argument("--start", default="2025-01-01")
     b.add_argument("--end", default=None)
@@ -609,4 +636,5 @@ def main(argv=None) -> None:
     args = p.parse_args(argv)
     {"tick": cmd_tick, "apply": cmd_apply, "backtest": cmd_backtest,
      "replay-cases": cmd_replay_cases, "replay-score": cmd_replay_score,
-     "momentum": cmd_momentum, "probe-derivs": cmd_probe_derivs}[args.cmd](args)
+     "momentum": cmd_momentum, "probe-derivs": cmd_probe_derivs,
+     "outlook-check": cmd_outlook_check}[args.cmd](args)

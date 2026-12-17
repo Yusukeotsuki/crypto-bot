@@ -20,12 +20,12 @@
 | | Claude | Codex |
 |---|---|---|
 | 担当 | 仕組みの開発と運用 | 論文調査、新しい戦略の開発、独立した検証 |
-| 主な場所 | 基盤（下記）、`.github/workflows/`、`config.toml`、`signals.toml`、`PLAYBOOK.md` | `research/`、戦略ごとのファイルとそのテスト |
-| 本番の模擬売買 | シグナルで起動されて判断する。基盤の不具合を直す | 直接は触らない。比較口座の追加はPRで出す |
+| 主な場所 | 基盤（下記）、`.github/workflows/`、`config.toml`、`signals.toml`、`PLAYBOOK.md`、`OUTLOOK.md`、`outlook/` | `research/`、戦略ごとのファイルとそのテスト |
+| 本番の模擬売買 | 毎朝の相場観を書き（`OUTLOOK.md`）、シグナルで起動されて判断する。基盤の不具合を直す | 直接は触らない。比較口座の追加はPRで出す |
 | 検証 | 検証の道具（`backtest`、`replay`、`momentum`）を保守する。Codex の結果を GitHub 上で再実行して確かめる | Claude の実装と数字を、別のコードや別のデータで確かめる |
 
 基盤とは、`cbot/` のうち次のファイル：`bitbank.py`、`market.py`、`signals.py`、`account.py`、`decisions.py`、`baseline.py`、
-`status.py`、`cli.py`、`history.py`、`backtest.py`、`replay.py`、`util.py`。
+`status.py`、`cli.py`、`history.py`、`backtest.py`、`replay.py`、`util.py`、`outlook.py`、`forward.py`。
 
 ## 進め方
 

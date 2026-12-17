@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from . import ensemble, momo
+from . import outlook as outlook_mod
 from .account import Account
 from .util import fmt_jst, iso_jst, parse_iso_ms
 
@@ -33,7 +34,7 @@ def _when(text) -> str:
 
 def build(acct: Account, base: Account, tickers: dict, pending: list, log: list, decisions: list,
           now_ms: int, momo_state: dict | None = None, risk_momentum: dict | None = None,
-          blend: dict | None = None, *, forward: dict | None = None) -> str:
+          blend: dict | None = None, *, forward: dict | None = None, outlook: tuple | None = None) -> str:
     eq, beq = acct.equity(tickers), base.equity(tickers)
     start = acct.s["start_equity"]
     btc0, btc = acct.s.get("start_btc_price"), tickers.get("btc_jpy", {}).get("last")
@@ -58,6 +59,11 @@ def build(acct: Account, base: Account, tickers: dict, pending: list, log: list,
     L += ["", f"現金 {_yen(acct.s['cash'])}、最高値からの下落 {acct.drawdown_pct(eq):.1f}%、"
               f"これまでの手数料 {_yen(acct.s['fees_paid'])}", ""]
 
+    if outlook is not None:
+        try:
+            L += outlook_mod.section(*outlook)
+        except Exception as e:                                 # 相場観の表示で、状況の書き出し全体を止めない
+            L += ["## 相場観（毎朝、Claude が書く）", "", f"表示できない（{type(e).__name__}）。", ""]
     if mv:
         L += ["## 「勢い」の判定（1日1回）", "",
               f"開始: {_when(momo_state['started_at'])}。直近28日の騰落率が過去1年の上位3分の1に入った日だけ、資金の5分の1を買って5日間持つ。",

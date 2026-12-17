@@ -4,7 +4,7 @@
 
 | 戦略 | 提案 | 実装 | 独立検証 | 段階 | 場所 | 根拠 |
 |---|---|---|---|---|---|---|
-| Claude の判断（シグナルで起動） | 持ち主 | Claude | 判断の再現テスト2回。選ぶ力はまだ確認できていない | 運用中 | `PLAYBOOK.md` | `reports/replay2/result.md` |
+| Claude の判断（毎朝の相場観 → シグナルで起動） | 持ち主 | Claude | 判断の再現テスト2回。選ぶ力はまだ確認できていない。相場観は過去にさかのぼって公平に試せないので、毎日の予想をコードが採点する（2026-12-18〜） | 運用中 | `OUTLOOK.md`、`PLAYBOOK.md`、`cbot/outlook.py` | `reports/replay2/result.md`、`STATUS.md` の「予想の答え合わせ」 |
 | シグナルに機械的に従う | Claude | Claude | まだ | 比較口座 | `cbot/baseline.py` | `reports/backtest.md` |
 | 勢い（日足版：28日、上位3分の1、5日保有） | Codex | Claude | 済。Codex のドル建ての検証と、Claude の円建ての検証が近い水準 | 比較口座、判断材料 | `cbot/momentum.py`、`cbot/momo.py` | `reports/momentum.md` |
 | 勢い（上限付き5枠、1時間ごとに損切り） | Codex | Codex | 済。数字は再現できた。持ち高が小さく、優位性の証拠としては弱い | 比較口座（2026-12-17 に取り込み） | `cbot/momentum_account.py` | `research/verification/2026-12-17-pr1-momentum-risk.md` |
