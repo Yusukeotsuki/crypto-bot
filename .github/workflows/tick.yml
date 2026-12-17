@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "7 * * * *"
   workflow_dispatch:
+    inputs:
+      test_fire:
+        description: "接続テスト：シグナルがなくてもClaudeを1回起動する"
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -33,7 +38,7 @@ jobs:
           git pull --rebase --autostash
           git push
       - name: シグナルが出たのでClaudeを起動
-        if: steps.tick.outputs.fired == 'true'
+        if: steps.tick.outputs.fired == 'true' || inputs.test_fire
         env:
           FIRE_URL: ${{ secrets.CLAUDE_FIRE_URL }}
           FIRE_TOKEN: ${{ secrets.CLAUDE_FIRE_TOKEN }}
@@ -41,6 +46,9 @@ jobs:
           if [ -z "$FIRE_URL" ] || [ -z "$FIRE_TOKEN" ]; then
             echo "起動用の設定（CLAUDE_FIRE_URL / CLAUDE_FIRE_TOKEN）がまだないため、シグナルの記録だけ残しました。"
             exit 0
+          fi
+          if [ "${{ steps.tick.outputs.fired }}" != "true" ]; then
+            echo "接続テストです。新しいシグナルは出ていません。" > .tick_payload.txt
           fi
           python -c 'import json; print(json.dumps({"text": open(".tick_payload.txt", encoding="utf-8").read()}))' > .tick_body.json
           code=$(curl -sS -o .tick_fire.json -w "%{http_code}" -X POST "$FIRE_URL" \
@@ -50,4 +58,7 @@ jobs:
             -H "Content-Type: application/json" \
             --data @.tick_body.json)
           echo "起動の応答: HTTP $code"
-          if [ "$code" != "200" ]; then echo "::warning::Claudeの起動に失敗しました（HTTP $code）。シグナルは判断待ちとして残っています。"; fi
+          if [ "$code" != "200" ]; then
+            echo "::warning::Claudeの起動に失敗しました（HTTP $code）。シグナルは判断待ちとして残っています。"
+            head -c 400 .tick_fire.json || true
+          fi
