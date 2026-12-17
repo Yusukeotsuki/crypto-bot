@@ -583,6 +583,8 @@ def cmd_momentum(args) -> None:
     write_json(out / "momentum.json", {"generated_at": iso_jst(now_ms), "results": slim, "grids": grids,
                                        "windows": windows, "switching": switch, "short_grid": short_grid,
                                        "forward_check": fwd_check}, indent=None)
+    from research.verification import check_13_15              # 検証用のブランチだけ（main には入れない）
+    check_13_15.main(Path("hist/ensemble"), out / "verify_pr13_15.json")
     print(md)
 
 
