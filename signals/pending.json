@@ -1,18 +1,1 @@
-[
- {
-  "key": "volume_surge:xlm_jpy@2026-12-17T14",
-  "id": "volume_surge",
-  "label": "出来高急増",
-  "type": "volume_surge",
-  "pair": "xlm_jpy",
-  "direction": "up",
-  "time": "2026-12-17T14:41:45+09:00",
-  "facts": {
-   "出来高の倍率": 5.8,
-   "1時間の値動き_pct": 0.74,
-   "普段の1時間の値動き_pct": 0.473
-  },
-  "holding": null,
-  "short_allowed": false
- }
-]
+[]
