@@ -138,9 +138,9 @@ def summarize(audit):
     return out
 
 
-def reality(paths, block=14, reps=5000, benchmark="meta"):
+def reality(paths, block=14, reps=5000, benchmark="meta", candidates=RULES):
     """日次収益差の最大値。全案の同じ日を循環ブロックで抽出して中心化。"""
-    names = [benchmark] + [n for n in RULES if n != benchmark]
+    names = [benchmark] + [n for n in candidates if n != benchmark]
     values = np.array([paths[n] for n in names])
     ret = values / np.column_stack((np.ones(len(names)), values[:, :-1])) - 1
     diff = ret[1:] - ret[0]

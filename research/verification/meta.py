@@ -102,13 +102,13 @@ def training_data(cfg, history, cutoff):
     return tuple(map(np.asarray, zip(*samples, strict=True)))
 
 
-def binary_model(x, target):
+def tree_model(x, target, objective):
     import lightgbm as lgb
 
-    ds = lgb.Dataset(x, label=target.astype(int))
+    ds = lgb.Dataset(x, label=target)
     return lgb.train(
         {
-            "objective": "binary",
+            "objective": objective,
             "num_threads": 1,
             "learning_rate": 0.05,
             "num_leaves": 7,
@@ -121,6 +121,10 @@ def binary_model(x, target):
         ds,
         num_boost_round=40,
     )
+
+
+def binary_model(x, target):
+    return tree_model(x, target.astype(int), "binary")
 
 
 def train(cfg, history, cutoff):
