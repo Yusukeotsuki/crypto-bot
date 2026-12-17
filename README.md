@@ -79,6 +79,10 @@ GitHub のリポジトリの Settings → Secrets and variables → Actions に�
 | `CLAUDE_FIRE_URL` | 起動用のURL |
 | `CLAUDE_FIRE_TOKEN` | 起動用のトークン（発行時に1度だけ表示される） |
 
+### GitHub のスケジュールが動かないとき
+
+GitHub のスケジュール実行は、遅れたり飛ばされたりすることがある。外部のタイマー（Google Apps Script）から毎時起動する手順は [docs/external-timer.md](docs/external-timer.md) にある。
+
 ## ファイル
 
 | 場所 | 中身 |
