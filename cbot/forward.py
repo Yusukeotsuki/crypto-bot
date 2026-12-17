@@ -414,7 +414,9 @@ def backcheck(bars_by_pair: dict, cfg: dict, start: str = "2024-05-01", end: str
         models, training = None, [{"error": f"{type(e).__name__}: {e}"}]
     rules = run_rules(data, NEED, cfg, models, finalize=True)
     for r in rules.values():
-        r.pop("path", None)
+        if "path" in r:                                        # 研究の表と同じ丸め方（小数第1位）で比べる
+            m = momentum.metrics(r.pop("path"))
+            r.update({k: m[k] for k in ("return_pct", "max_dd_pct", "sharpe")})
         r.pop("positions", None)
     return {"start": start, "end": day_text(end_ms - D), "training": training, "rules": rules}
 
