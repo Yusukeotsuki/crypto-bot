@@ -13,3 +13,4 @@
 | 先物の過熱度（資金調達率、建玉、先物と現物の差） | Codex | Codex（研究のみ） | 一部。現物の行は一致。先物のデータを使う4条件は再実行していない | 資金調達率・建玉の縮小案は採用保留。先物と現物の差は未検証 | `research/verification/ensemble.py` | [4条件の比較](proposals/003-derivatives.md) |
 | オンチェーンの資金流入 | Codex | まだ | まだ | 提案。データの提供元が未定 | — | — |
 | BTC・ETH下落トレンドの空売り | Codex | Codex（研究のみ） | まだ | 過去検証済み、独立検証待ち | `research/verification/downtrend.py` | [条件と結果](proposals/004-downtrend.md) |
+| BTC・ETHの動的配分 | Codex | Codex（研究のみ） | まだ | 過去検証済み、採用保留 | `research/verification/allocation.py` | [比較](proposals/005-allocation.md) |
