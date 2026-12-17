@@ -14,6 +14,7 @@
 | オンチェーンの資金流入 | Codex | まだ | まだ | 提案。データの提供元が未定 | — | — |
 | BTC・ETH下落トレンドの空売り | Codex | Codex（研究のみ） | 済。別に書いた計算で近い値。利益は下落した年（2022、2026）に集中し、コスト2倍や1日遅れで大きく減る | 過去検証済み、採用保留（2026-12-17 に研究として取り込み） | `research/verification/downtrend.py` | [条件と結果](proposals/004-downtrend.md) |
 | BTC・ETHの動的配分 | Codex | Codex（研究のみ） | 済。表の90個が別に書いた計算と一致。「上向きのときだけ買う」条件は1日遅れに弱い | 過去検証済み、採用保留（2026-12-17 に研究として取り込み） | `research/verification/allocation.py` | [比較](proposals/005-allocation.md) |
+| 中期トレンド、空売りの延長、米ドル流動性とFOMC初動 | Codex | Codex（研究のみ） | 未実施 | 過去検証済み、採用保留 | `research/verification/cycles.py`、`announcement.py` | [結果](proposals/015-cycles.md) |
 | 変動率調整・相対強弱・年次選択 | Codex | Codex（研究のみ） | 再実行で表の60個が一致（同じコードの再現） | 過去検証済み、採用保留 | `research/verification/rolling.py` | [結果](proposals/006-rolling.md) |
 | 買い増し・複数期間・年次配分 | Codex | Codex（研究のみ） | 再実行で表の84個が一致（同じコードの再現） | 過去検証済み、採用保留 | `research/verification/trend_mix.py` | [結果](proposals/007-trend-mix.md) |
 | 出来高・先物・局面分類 | Codex | Codex（研究のみ） | 再実行で表の84個が一致（同じコードの再現） | 過去検証済み、90日評価待ち | `research/verification/filters.py`、`forward.py` | [結果](proposals/008-filters.md) |
