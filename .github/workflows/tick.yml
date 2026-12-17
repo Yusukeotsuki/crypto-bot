@@ -42,11 +42,29 @@ jobs:
         env:
           FIRE_URL: ${{ secrets.CLAUDE_FIRE_URL }}
           FIRE_TOKEN: ${{ secrets.CLAUDE_FIRE_TOKEN }}
+          VAR_URL: ${{ vars.CLAUDE_FIRE_URL }}
+          VAR_TOKEN: ${{ vars.CLAUDE_FIRE_TOKEN }}
         run: |
+          # 値そのものは表示しない。あるか・形が合っているかだけを確認する。
+          FIRE_URL=$(printf '%s' "$FIRE_URL" | tr -d '[:space:]')
+          FIRE_TOKEN=$(printf '%s' "$FIRE_TOKEN" | tr -d '[:space:]')
+          has() { if [ -n "$1" ]; then echo "あり"; else echo "なし"; fi; }
+          echo "Secrets の登録: CLAUDE_FIRE_URL=$(has "$FIRE_URL") / CLAUDE_FIRE_TOKEN=$(has "$FIRE_TOKEN")"
+          if [ -n "$VAR_URL$VAR_TOKEN" ]; then
+            echo "::warning::Variables（変数）の側に登録されています。Secrets の側に登録し直し、Variables の側は削除してください。"
+          fi
           if [ -z "$FIRE_URL" ] || [ -z "$FIRE_TOKEN" ]; then
-            echo "起動用の設定（CLAUDE_FIRE_URL / CLAUDE_FIRE_TOKEN）がまだないため、シグナルの記録だけ残しました。"
+            echo "::warning::起動用の設定が足りないため、Claudeは起動していません。シグナルの記録だけ残しました。"
             exit 0
           fi
+          case "$FIRE_URL" in
+            https://api.anthropic.com/*/fire) ;;
+            *) echo "::warning::CLAUDE_FIRE_URL の形が違います（https://api.anthropic.com/ で始まり /fire で終わるはず）。Claudeは起動していません。"; exit 0 ;;
+          esac
+          case "$FIRE_TOKEN" in
+            sk-ant-oat01-*) ;;
+            *) echo "::warning::CLAUDE_FIRE_TOKEN の形が違います（sk-ant-oat01- で始まるはず）。Claudeは起動していません。"; exit 0 ;;
+          esac
           if [ "${{ steps.tick.outputs.fired }}" != "true" ]; then
             echo "接続テストです。新しいシグナルは出ていません。" > .tick_payload.txt
           fi
