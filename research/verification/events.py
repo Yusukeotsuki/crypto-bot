@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 PAIRS = ("btc_jpy", "eth_jpy")
-POLICY = {"tighten": -1, "ease": 1}
+POLICY = {"tighten": -1, "ease": 1, "unchanged": 0}
 SECURITY = {"incident": -1, "resolved": 0}
 WATCH = {"warning", "reassurance", "research", "rumor"}
 TTL = timedelta(hours=72)
