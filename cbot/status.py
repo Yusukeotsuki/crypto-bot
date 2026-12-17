@@ -91,7 +91,10 @@ def build(acct: Account, base: Account, tickers: dict, pending: list, log: list,
                 L.append(f"| {r['pair']} | {v['28']}/5 | {v['56']}/5 | {v['90']}/5 | "
                          f"{r['weight']:.1%} | {r['holding_pct']:.1f}% | {_pct(r['vs_hold_pct'])} |")
             L.append("")
-    L += forward_section(forward, start)
+    try:
+        L += forward_section(forward, start)
+    except Exception as e:                                     # 比較の表示で、状況の書き出し全体を止めない
+        L += ["## 前向きの比較（BTC・ETH、機械的なルール）", "", f"表示できない（{type(e).__name__}）。", ""]
     L += ["## 保有中", ""]
     if acct.positions:
         L += ["| 銘柄 | 向き | 数量 | 建値 | 現在値 | 含み損益 | 損切り | 利益確定 | 建てた時刻 |", "|---|---|---|---|---|---|---|---|---|"]
