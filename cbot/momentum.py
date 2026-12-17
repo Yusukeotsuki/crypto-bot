@@ -11,7 +11,7 @@ from __future__ import annotations
 from math import log, sqrt
 from statistics import fmean, pstdev
 
-from .util import iso_jst
+from .util import D, iso_jst
 
 YEAR = 365
 
@@ -144,6 +144,126 @@ def portfolio_window(bars_by_pair: dict, costs: dict, start_ms: int, end_ms: int
     return out
 
 
+def regime_on(closes: list[float], ma_days: int = 200, lookback: int = 28) -> list:
+    """各日の終値時点での向き。+1: 終値が ma_days 日平均と lookback 日前の終値の両方より上、-1: 両方より下、0: どちらでもない。"""
+    out = [None] * len(closes)
+    for t in range(max(ma_days - 1, lookback), len(closes)):
+        avg, past = fmean(closes[t - ma_days + 1:t + 1]), closes[t - lookback]
+        out[t] = 1 if closes[t] > max(avg, past) else -1 if closes[t] < min(avg, past) else 0
+    return out
+
+
+def switching(bars_by_pair: dict, friction: dict, start_ms: int, end_ms: int, buy: float, sell: float, gate: bool,
+              *, stop: float | None = 0.05, interest: float = 0.0004, delay: int = 1, band: float = 0.05,
+              thin_turnover: float = 1e8, cost_mult: float = 1.0, ma_days: int = 200, lookback: int = 28) -> dict | None:
+    """買い・空売り・現金を切り替える口座。複数の銘柄で元手を共有する。Codex の提案 004・005 を別に書き起こしたもの。
+
+    - 判定は前日（delay=2 なら前々日）の終値まで。売買は当日の始値。
+    - 買い：資産 × buy × 「3期間均等」の割合。gate=True なら向きが上のときだけ。
+    - 空売り：向きが下のとき、資産 × sell を建てる。向きが下でなくなれば始値で買い戻す。
+      建値から stop だけ上がったら買い戻す（始値で超えていれば始値）。買い戻した日は建て直さない。
+    - friction は {銘柄: (通常の片道コスト, 売買が薄い日の片道コスト)}。空売りには建値金額に日々 interest がかかる。
+    戻り値は成績。初日に判定がそろっていない、日付がそろっていないときは None。
+    """
+    pairs = list(bars_by_pair)
+    data, first, sig = {}, {}, {}
+    for p in pairs:
+        bars = sorted((b for b in bars_by_pair[p] if b[5] < end_ms), key=lambda b: b[5])
+        i0 = next((i for i, b in enumerate(bars) if b[5] == start_ms), None)
+        if i0 is None or i0 < delay:
+            return None
+        closes = [b[3] for b in bars]
+        reg, w = regime_on(closes, ma_days, lookback), ensemble_weights(closes)
+        if reg[i0 - delay] is None or w[i0 - delay] is None:
+            return None
+        data[p], first[p], sig[p] = bars, i0, (reg, w)
+    lengths = {len(data[p]) - first[p] for p in pairs}
+    if len(lengths) != 1:
+        return None
+    n = lengths.pop()
+    cash, units, shorts = 1.0, {p: 0.0 for p in pairs}, {}        # shorts: {銘柄: (数量, 建値)}
+    path, trades, stops, paid, short_pnl, peak, worst = [], 0, 0, 0.0, 0.0, 1.0, 0.0
+
+    def value(px: dict) -> float:
+        return cash + sum(units[p] * px[p] for p in pairs) + sum(q * (e - px[p]) for p, (q, e) in shorts.items())
+
+    for k in range(n):
+        o, h, c, f, state, weight = {}, {}, {}, {}, {}, {}
+        for p in pairs:
+            i = first[p] + k
+            b, prev = data[p][i], data[p][i - 1]
+            if b[5] != start_ms + k * D or prev[5] != b[5] - D:
+                return None                                   # 日足が欠けている
+            o[p], h[p], c[p] = b[0], b[1], b[3]
+            normal, thin = friction[p]
+            f[p] = (thin if prev[3] * prev[4] < thin_turnover else normal) * cost_mult
+            state[p], weight[p] = sig[p][0][i - delay], sig[p][1][i - delay]
+        nav = value(o)                                        # きょうの売買量は、始値での資産を基準に決める
+        held = set(shorts)
+        for p in pairs:
+            if p in shorts:
+                q, e = shorts[p]
+                gap = stop is not None and o[p] >= e * (1 + stop)
+                if gap or state[p] != -1:
+                    cost = q * o[p] * f[p]
+                    cash += q * (e - o[p]) - cost
+                    short_pnl += q * (e - o[p]) - cost
+                    paid += cost
+                    del shorts[p]
+                    trades, stops = trades + 1, stops + int(gap)
+            target = buy * weight[p] * nav if (state[p] == 1 or not gate) else 0.0
+            diff = target - units[p] * o[p]
+            if abs(diff) > band * buy * nav or (target == 0 and units[p] > 0):
+                cost = abs(diff) * f[p]
+                cash -= diff + cost
+                paid += cost
+                units[p] = target / o[p]
+                trades += 1
+            if sell and state[p] == -1 and p not in held:
+                q = sell * nav / o[p]
+                cost = q * o[p] * f[p]
+                cash -= cost
+                short_pnl -= cost
+                paid += cost
+                shorts[p] = (q, o[p])
+                trades += 1
+        for p in list(shorts):                                # 日中：金利と損切り
+            q, e = shorts[p]
+            fee = q * e * interest * cost_mult
+            cash -= fee
+            short_pnl -= fee
+            paid += fee
+            if stop is not None and h[p] >= e * (1 + stop):
+                px = e * (1 + stop)
+                cost = q * px * f[p]
+                cash += q * (e - px) - cost
+                short_pnl += q * (e - px) - cost
+                paid += cost
+                del shorts[p]
+                trades, stops = trades + 1, stops + 1
+        if k == n - 1:                                        # 最終日の終値で全部手仕舞う
+            for p in list(shorts):
+                q, e = shorts.pop(p)
+                cost = q * c[p] * f[p]
+                cash += q * (e - c[p]) - cost
+                short_pnl += q * (e - c[p]) - cost
+                paid += cost
+                trades += 1
+            for p in pairs:
+                if units[p]:
+                    cost = units[p] * c[p] * f[p]
+                    cash += units[p] * c[p] - cost
+                    paid += cost
+                    units[p] = 0.0
+                    trades += 1
+        v = value(c)
+        peak = max(peak, v)
+        worst = max(worst, 1 - v / peak)
+        path.append(v)
+    return {**metrics(path), "final": path[-1], "trades": trades, "stops": stops, "cost_pct": round(paid * 100, 2),
+            "short_pnl_pct": round(short_pnl * 100, 1), "hit_30pct_halt": worst >= 0.30}
+
+
 STRATEGIES = ("持ち続ける", "200日平均より上で持つ", "勢いが強いときだけ持つ", "勢い＋荒さで量を調整")
 
 
@@ -200,7 +320,46 @@ def grid(bars: list, cost: float) -> list[dict]:
     return rows
 
 
-def to_markdown(results: dict, grids: dict, periods: list, cost_note: str, windows: list | None = None) -> str:
+SWITCH_RULES = {"fixed": "買い25%・売り5%（上向きの条件なし）", "gate": "買い25%・売り5%（上向きのときだけ買う）",
+                "size": "買い30%・売り10%（上向きの条件なし）", "dynamic": "買い30%・売り10%（上向きのときだけ買う）",
+                "no_short": "買い30%・売りなし（上向きのときだけ買う）", "short_only": "売りだけ（1銘柄 約9.6%）"}
+
+
+def _cell(m: dict | None) -> str:
+    return "–" if not m else f"{m['return_pct']:+.1f}% / -{m['max_dd_pct']:.1f}%"
+
+
+def switching_markdown(switch: dict, short_grid: list) -> list[str]:
+    spans = list(switch)
+    L = ["## 買い・空売り・現金の切り替え（Codex の提案 004・005 の確かめ）", "",
+         "BTC と ETH。向きは、前日の終値が200日平均と28日前の終値の両方より上なら「上」、両方より下なら「下」。",
+         "買いは3期間均等の割合で持ち、下のときは空売りする（建値から5%上で損切り、金利は1日0.04%）。割合は1銘柄あたり、資産に対するもの。",
+         "各欄は 損益 / 最大下落。2024年以前は、当時は空売りができなかったので仮の計算。", "",
+         "| 条件 | " + " | ".join(spans) + " |", "|---|" + "---|" * len(spans)]
+    for name, text in SWITCH_RULES.items():
+        L.append(f"| {text} | " + " | ".join(_cell(switch[sp].get(name)) for sp in spans) + " |")
+    L += ["", "コストを2倍にした場合と、判定を1日遅らせた場合：", "",
+          "| 条件 | " + " | ".join(f"{sp}（コスト2倍） | {sp}（1日遅れ）" for sp in spans[:1] + spans[-1:]) + " |",
+          "|---|---|---|---|---|"]
+    for name, text in SWITCH_RULES.items():
+        L.append(f"| {text} | " + " | ".join(
+            f"{_cell(switch[sp].get(name + '_double'))} | {_cell(switch[sp].get(name + '_delay'))}"
+            for sp in spans[:1] + spans[-1:]) + " |")
+    if short_grid:
+        L += ["", f"売りだけの条件を変えた場合（{spans[-1]}）。平均の日数、比べる日数、損切りの幅を変えた {len(short_grid)} 通り：", "",
+              "| 平均の日数 | 比べる日数 | 損切り | 損益 / 最大下落 | 売買回数 | 損切りの回数 |", "|---|---|---|---|---|---|"]
+        for g in short_grid:
+            st = "なし" if g["stop"] is None else f"{g['stop'] * 100:.0f}%"
+            m = g["result"]
+            L.append(f"| {g['ma_days']} | {g['lookback']} | {st} | {_cell(m)} | {m['trades'] if m else '–'} | {m['stops'] if m else '–'} |")
+        plus = sum(1 for g in short_grid if g["result"] and g["result"]["return_pct"] > 0)
+        L += ["", f"{len(short_grid)} 通りのうち、損益がプラスだったのは {plus} 通り。"]
+    L.append("")
+    return L
+
+
+def to_markdown(results: dict, grids: dict, periods: list, cost_note: str, windows: list | None = None,
+                switch: dict | None = None, short_grid: list | None = None) -> str:
     L = ["# 「勢い」に乗る方法の検証（日足）", "",
          "直近28日の騰落率が、過去1年の同じ騰落率の上位3分の1に入っているときだけ買って持つ方法を、bitbank の円建ての日足で検証した。",
          "資金を5つに分けて毎日1つずつ判定し、5日間持つ。条件を満たさない分は現金で待つ。", "",
@@ -244,6 +403,8 @@ def to_markdown(results: dict, grids: dict, periods: list, cost_note: str, windo
             for name, m in w["result"].items():
                 L.append(f"| {w['label']} | {w['pairs']} | {name} | {m['return_pct']:+.1f}% | -{m['max_dd_pct']:.1f}% | {m['sharpe']} |")
         L.append("")
+    if switch:
+        L += switching_markdown(switch, short_grid or [])
     L += ["## 読み方", "",
           "- シャープは、損益を値動きの荒さで割った数字。大きいほど、同じ荒さに対して成績が良い。",
           "- 「枚数換算」は、その通貨を持ち続けた人と比べて、通貨の枚数が何%多くなったか。通貨の枚数を増やすのが目的なら、ここがプラスかどうかを見る。",

@@ -464,13 +464,40 @@ def cmd_momentum(args) -> None:
             res = momentum.portfolio_window({p: all_bars[p] for p in pairs}, {p: all_costs[p] * mult for p in pairs},
                                             day(a), day(b))
         windows.append({"label": label, "pairs": "、".join(p.split("_")[0].upper() for p in pairs), "result": res})
-    md = momentum.to_markdown(results, grids, periods, cost_note, windows)
+    # 買い・空売り・現金の切り替え。Codex の提案 004・005 を、こちらで書き起こした計算（momentum.switching）で確かめる。
+    switch, short_grid = {}, []
+    if all(p in all_bars for p in two):
+        bt, fric = cfg.get("backtest", {}), {}
+        for p in two:
+            fee = c.get("taker_fee_bps_override", {}).get(p, c["taker_fee_bps"])
+            fric[p] = ((fee + c["slippage_bps"] + bt.get("spread_bps", 0) / 2) / 10_000,
+                       (fee + c["slippage_bps_thin"] + bt.get("spread_bps_thin", 0) / 2) / 10_000)
+        two_bars = {p: all_bars[p] for p in two}
+        common = dict(thin_turnover=c["thin_turnover_jpy"], interest=c["short_interest_daily_bps"] / 10_000)
+        rules = {"fixed": (0.25, 0.05, False), "gate": (0.25, 0.05, True), "size": (0.30, 0.10, False),
+                 "dynamic": (0.30, 0.10, True), "no_short": (0.30, 0.0, True), "short_only": (0.0, 0.096, False)}
+        spans = [("通算 2025-01-01〜2026-12-16", "2025-01-01", "2026-12-17"), ("2022年", "2022-01-01", "2023-01-01"),
+                 ("2023年", "2023-01-01", "2024-01-01"), ("2024年", "2024-01-01", "2025-01-01"),
+                 ("2025年", "2025-01-01", "2026-01-01"), ("2026年（12-16まで）", "2026-01-01", "2026-12-17"),
+                 ("2022〜2024年", "2022-01-01", "2025-01-01"), ("5年通し 2022-01-01〜2026-12-16", "2022-01-01", "2026-12-17")]
+        for label, a, b in spans:
+            switch[label] = {
+                name + suffix: momentum.switching(two_bars, fric, day(a), day(b), buy, sell, gate,
+                                                  delay=delay, cost_mult=mult, **common)
+                for suffix, delay, mult in (("", 1, 1.0), ("_double", 1, 2.0), ("_delay", 2, 1.0))
+                for name, (buy, sell, gate) in rules.items()}
+        a, b = spans[-1][1:]
+        short_grid = [{"ma_days": ma, "lookback": lb, "stop": st,
+                       "result": momentum.switching(two_bars, fric, day(a), day(b), 0.0, 0.096, False, stop=st,
+                                                    ma_days=ma, lookback=lb, **common)}
+                      for ma in (100, 200) for lb in (28, 56) for st in (0.03, 0.05, 0.10, None)]
+    md = momentum.to_markdown(results, grids, periods, cost_note, windows, switch, short_grid)
     (out / "momentum.md").write_text(md, encoding="utf-8")
     slim = {p: {**r, "dates": r["dates"][::7],
                 "strategies": {n: {**s, "equity": [round(v, 4) for v in s["equity"][::7]]} for n, s in r["strategies"].items()}}
             for p, r in results.items()}
     write_json(out / "momentum.json", {"generated_at": iso_jst(now_ms), "results": slim, "grids": grids,
-                                       "windows": windows}, indent=None)
+                                       "windows": windows, "switching": switch, "short_grid": short_grid}, indent=None)
     print(md)
 
 

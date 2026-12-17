@@ -1,5 +1,7 @@
 import random
 
+from math import exp
+
 import pytest
 
 from cbot import momentum as mo
@@ -141,3 +143,83 @@ def test_ensemble_weights_average_the_horizons_and_portfolio_window_is_point_in_
     hold_b = mo.simulate(other[:650], [1.0] * 650, 0.0017, 500)["equity"][-1]
     assert res["持ち続ける"]["return_pct"] == round(((hold_a + hold_b) / 2 - 1) * 100, 1)   # 同額で始めて、動かさない
     assert mo.portfolio_window({"a": bars}, {"a": 0.0015}, 100 * D, 200 * D) is None         # 判定がそろう前の期間
+
+
+def _daily(closes, volume=1e9, edit=None):
+    """始値は前日の終値。高値・安値は始値と終値の範囲。edit で特定の日の値を差し替える。"""
+    out = []
+    for i, c in enumerate(closes):
+        o = closes[i - 1] if i else c
+        out.append([o, max(o, c), min(o, c), c, volume, i * D])
+    for i, (col, v) in (edit or {}).items():
+        out[i][col] = v
+    return out
+
+
+FALL = [1000 * 0.999 ** i for i in range(700)]
+RISE = [100 * exp(1e-6 * i * i) for i in range(700)]           # 上がり方が毎日少しずつ速くなる（勢いの判定が同点にならない）
+ZERO = {"x": (0.0, 0.0)}
+
+
+def test_regime_needs_both_conditions():
+    assert mo.regime_on(FALL)[-1] == -1 and mo.regime_on(RISE)[-1] == 1
+    assert mo.regime_on(FALL)[198] is None and mo.regime_on(FALL)[199] == -1
+    mixed = FALL[:300] + [FALL[299] * 1.05]                    # 28日前よりは上、200日平均よりは下
+    assert mo.regime_on(mixed)[-1] == 0
+
+
+def test_switching_short_gain_interest_and_costs():
+    bars = {"x": _daily(FALL)}
+    drop = 1 - 0.999 ** 10                                     # 500日目の始値（=499日目の終値）から509日目の終値まで
+    r = mo.switching(bars, ZERO, 500 * D, 510 * D, 0.0, 0.1, False, interest=0.0)
+    assert r["final"] == pytest.approx(1 + 0.1 * drop) and (r["trades"], r["stops"]) == (2, 0)
+    cost = mo.switching(bars, {"x": (0.001, 0.003)}, 500 * D, 510 * D, 0.0, 0.1, False, interest=0.0004)
+    assert cost["final"] == pytest.approx(1 + 0.1 * drop - 0.1 * 0.001 - 10 * 0.1 * 0.0004 - 0.1 * 0.999 ** 10 * 0.001)
+    thin = mo.switching({"x": _daily(FALL, volume=1.0)}, {"x": (0.001, 0.003)}, 500 * D, 510 * D, 0.0, 0.1, False,
+                        interest=0.0)
+    assert thin["final"] == pytest.approx(1 + 0.1 * drop - 0.1 * 0.003 - 0.1 * 0.999 ** 10 * 0.003)
+    twice = mo.switching(bars, {"x": (0.001, 0.003)}, 500 * D, 510 * D, 0.0, 0.1, False, interest=0.0004, cost_mult=2.0)
+    assert 1 + 0.1 * drop - twice["final"] == pytest.approx(2 * (1 + 0.1 * drop - cost["final"]))
+    assert mo.switching(bars, ZERO, 100 * D, 110 * D, 0.0, 0.1, False) is None       # 判定がそろう前
+
+
+def test_switching_stop_gap_and_no_same_day_reentry():
+    e = FALL[499]
+    hit = mo.switching({"x": _daily(FALL, edit={503: (1, e * 1.06)})}, ZERO, 500 * D, 510 * D, 0.0, 0.1, False, interest=0.0)
+    # 503日目に建値の5%上で買い戻し（-0.5%）。同じ日は建て直さず、504日目の始値でもう一度売る
+    assert hit["final"] == pytest.approx(0.995 + 0.1 * 0.995 * (1 - 0.999 ** 6))
+    assert (hit["trades"], hit["stops"]) == (4, 1)
+    gap = _daily(FALL, edit={503: (0, e * 1.08)})
+    gap[503][1] = e * 1.08
+    r = mo.switching({"x": gap}, ZERO, 500 * D, 510 * D, 0.0, 0.1, False, interest=0.0)
+    assert r["final"] == pytest.approx(0.992 + 0.1 * 0.992 * (1 - 0.999 ** 6)) and r["stops"] == 1   # 始値が超えていれば始値で
+    none = mo.switching({"x": _daily(FALL, edit={503: (1, e * 1.06)})}, ZERO, 500 * D, 510 * D, 0.0, 0.1, False,
+                        interest=0.0, stop=None)
+    assert none["final"] == pytest.approx(1 + 0.1 * (1 - 0.999 ** 10)) and none["stops"] == 0
+
+
+def test_switching_uses_only_previous_close():
+    closes = FALL[:504] + [FALL[503] * 2] + [FALL[503] * 3] * 5   # 504日目の終値で急に上向きへ
+    r = mo.switching({"x": _daily(closes)}, ZERO, 500 * D, 510 * D, 0.0, 0.1, False, interest=0.0, stop=None)
+    # 504日目の始値ではまだ分からないので持ったまま。買い戻しは505日目の始値（=504日目の終値）
+    assert r["final"] == pytest.approx(1 + 0.1 * (1 - closes[504] / closes[499])) and r["trades"] == 2
+    late = mo.switching({"x": _daily(closes)}, ZERO, 500 * D, 510 * D, 0.0, 0.1, False, interest=0.0, stop=None, delay=2)
+    assert late["final"] == pytest.approx(1 + 0.1 * (1 - closes[505] / closes[499]))   # 1日遅れ：買い戻しは506日目の始値
+    after = [list(b) for b in _daily(FALL)]
+    for b in after[510:]:
+        b[0] = b[1] = b[2] = b[3] = b[3] * 9
+    base = mo.switching({"x": _daily(FALL)}, ZERO, 500 * D, 510 * D, 0.3, 0.1, True)
+    assert mo.switching({"x": after}, ZERO, 500 * D, 510 * D, 0.3, 0.1, True) == base
+
+
+def test_switching_long_leg_and_gate():
+    rise = {"x": _daily(RISE)}
+    grow = RISE[509] / RISE[499]
+    for gate in (False, True):
+        r = mo.switching(rise, ZERO, 500 * D, 510 * D, 0.3, 0.1, gate)
+        assert r["final"] == pytest.approx(0.7 + 0.3 * grow) and r["short_pnl_pct"] == 0
+    down = {"x": _daily(FALL)}
+    assert mo.switching(down, ZERO, 500 * D, 510 * D, 0.3, 0.0, True)["final"] == 1.0   # 下向きでは買わない
+    two = mo.switching({"x": _daily(FALL), "y": _daily(RISE)}, {"x": (0.0, 0.0), "y": (0.0, 0.0)},
+                       500 * D, 510 * D, 0.3, 0.1, True, interest=0.0)
+    assert two["final"] == pytest.approx(1 + 0.1 * (1 - 0.999 ** 10) + 0.3 * (grow - 1))   # 元手は共有
