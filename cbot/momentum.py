@@ -63,7 +63,7 @@ def simulate(bars: list, weights: list, cost: float, start: int, band: float = 0
     小さなずれ（band 以内）では売買しない。戻り値の equity は各日の終値での資産（開始時を1とする）。
     """
     cash, units = 1.0, 0.0
-    equity, trades, paid, exposure = [], 0, 0.0, []
+    equity, trades, paid, exposure, log_ = [], 0, 0.0, [], []
     for t in range(start, len(bars)):
         o, c = bars[t][0], bars[t][3]
         target = weights[t - 1]
@@ -84,10 +84,12 @@ def simulate(bars: list, weights: list, cost: float, start: int, band: float = 0
                     cash += sell * (1 - cost)
                     paid += sell * cost
                 trades += 1
+                log_.append((t, target, o, round(cash + units * o, 6)))
         value = cash + units * c
         equity.append(value)
         exposure.append(units * c / value if value > 0 else 0.0)
-    return {"equity": equity, "trades": trades, "cost_paid": paid, "exposure": fmean(exposure) if exposure else 0.0}
+    return {"equity": equity, "trades": trades, "cost_paid": paid, "exposure": fmean(exposure) if exposure else 0.0,
+            "log": log_}
 
 
 def metrics(equity: list[float], base: float = 1.0) -> dict:

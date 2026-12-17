@@ -26,6 +26,8 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python -m pytest -q
       - name: 日足での勢いの検証
+        env:
+          MOM_DEBUG: "2021"
         run: python -m cbot momentum
       - name: 先物の過熱度データが取れるかの確認
         run: python -m cbot probe-derivs

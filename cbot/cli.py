@@ -328,6 +328,17 @@ def cmd_momentum(args) -> None:
         cost = (fee + c["slippage_bps"]) / 10_000
         r = momentum.run_asset(bars, cost)
         print(f"{pair}: 日足 {len(bars)}本" + ("" if r else "（検証に必要な日数が足りない）"))
+        if pair == "btc_jpy" and os.environ.get("MOM_DEBUG"):       # 確認用：200日平均の売買を1年ぶん表示する
+            bs = sorted(bars, key=lambda b: b[5])
+            closes = [b[3] for b in bs]
+            on = momentum.sma_on(closes)
+            start = next(i for i, x in enumerate(on) if x is not None) + 1
+            sim = momentum.simulate(bs, [None if x is None else float(x) for x in on], cost, start)
+            for t, target, o, value in sim["log"]:
+                d = iso_jst(bs[t][5])[:10]
+                if d[:4] == os.environ["MOM_DEBUG"]:
+                    avg = sum(closes[t - 200:t]) / 200
+                    print(f"  {d} {'買う' if target else '売る'} 始値 {o:,.0f} 前日終値 {closes[t - 1]:,.0f} 200日平均 {avg:,.0f} 資産 {value:.4f}")
         if r:
             results[pair], grids[pair] = r, momentum.grid(bars, cost)
     periods = [(f"{y}年", f"{y}-01-01", f"{y + 1}-01-01") for y in range(2018, this_year + 1)]
