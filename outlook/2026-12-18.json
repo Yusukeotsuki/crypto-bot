@@ -1,0 +1,97 @@
+{
+  "date": "2026-12-18",
+  "written_at": "2026-12-18T09:35:00+09:00",
+  "ref_bar": "2026-12-17",
+  "regime": "下落",
+  "confidence": 0.55,
+  "stance": "現金で待つ",
+  "summary": "相場を動かしているのは、世界的な金融引き締め（米・欧が利上げ、きょう日銀も利上げ見込み）とドル高のもとで続く、現物ETFからの資金流出。12/17 の反発は、米国の半導体株の急騰に連れた空売りの買い戻しが中心で、仮想通貨に新しい買いが入った証拠は見つからず、日足は全銘柄で下向きのまま。下げ相場の中の戻りと見て、日銀の結果（正午ごろ）と総裁会見（15:30）を通過するまでは現金で待つ。初回のため前回の答え合わせはない。",
+  "drivers": [
+    {
+      "topic": "値動き",
+      "finding": "BTC の 12/17 日足終値は 7,235,958円（前日比 +1.43%、7日 -4.48%、30日 -30.13%）。20日平均 8,035,134円・50日平均 9,810,375円の下で、日足は下向き。高値 7,500,000円まで戻したが、日本時間8時台に全銘柄が約2%下げて終値は高値から大きく離れた。12/17 の BTC の出来高（223.7BTC）は20日平均（331.4BTC）より少なく、戻りに売買が伴っていない。ETH は終値 232,000円（+5.25%、7日 -1.01%、30日 -20.23%）で BTC より強く、出来高も20日平均を上回った。ETH/BTC の比は 0.0309→0.0321。アルト（XRP +3.55%、SOL +3.08%、DOGE +3.11%）も連れて上げたが、7日ではどれもマイナス。「勢い」の判定は5銘柄すべて0。直近の安値は 12/5 の 6,585,001円、12/16 の再下落は 6,900,000円で止まった。スナップショット時点（09:23）の BTC は 7,332,117円で、基準の終値より +1.33%。1日後の予想はこれを見たうえで書いている。",
+      "sources": ["data/snapshot.json (2026-12-18T09:23:13+09:00)", "STATUS.md"]
+    },
+    {
+      "topic": "先物",
+      "finding": "BTC の資金調達率（先物の買い手が売り手に払う金利。プラスは買いに偏り）は 8時間あたり +0.0048%〜+0.0054% と小幅のプラス。建玉（未決済の先物の残高）は約 354〜360億ドル。BTC 枚数では 12/16 時点で 812,890BTC と過去1年で最大という報告があり、値下がりの中で先物の持ち高は減っていない。直近24時間の強制決済は約1.95億ドルで、82% が空売り側。12/17 の上げは空売りの買い戻しが主体だったことを示す。ETH の先物の数字は取れなかった。",
+      "sources": ["https://www.coinglass.com/currencies/BTC", "https://www.coinglass.com/currencies/BTC/futures", "https://ethnews.com/bitcoin-again-below-43000-as-etf-outflows-and-fear-mount/", "https://www.cryptotimes.io/2026/12/18/bitcoin-price-jumps-8-5-to-46296-as-short-liquidations-top-193m/"]
+    },
+    {
+      "topic": "お金の流れ",
+      "finding": "米国の現物ビットコインETFは 12/10 から 12/16 まで5営業日続けて純流出。12/16 は -2.816億ドル、12/14〜16 の3日で -8.255億ドル。前の週（12/7〜11）は +5.713億ドルで6週続いた流出がいったん止まっていたが、また流出に戻った。12/17 の確定値はまだ出ていない。ETH のETFは週次で11週連続の流出（12/7〜11 の週 -2,170万ドル）。ステーブルコイン（ドルに連動する通貨。買いの待機資金の目安）の発行残高は 12/15 に 2,787億ドルで、12/1 の 2,815億ドルから減少、5月の高値から -11.2%。取引所への入出金のデータは取れなかった。",
+      "sources": ["https://www.tftc.io/bitcoin-etf-flows", "https://tokenpost.com/news/investing/77123", "https://invezz.com/en-ae/news/2026/12/17/bitcoin-price-today-rebounds-to-highest-since-tuesday-despite-etf-outflows/", "https://crypto.news/bitcoin-price-40k-risk-via-btc-santa-rally/", "https://martyau79.substack.com/p/15dec2026-crypto-and-macro-liquidity"]
+    },
+    {
+      "topic": "マクロ",
+      "finding": "米FRBは 12/9 に 0.25% 利上げ（4.00〜4.25%、全会一致）し、2027年も追加利上げを見込む。欧州中銀も 12/17 に 0.25% 利上げ、英中銀は 5対4 で据え置き。米10年債利回りは 4.97〜5.0% 近辺、ドル指数は 106.0 台（12/17 は -0.5%、直前に21カ月ぶりの高値）。12/17 の米国株は S&P500 +3.19%（7,196.60）、ナスダック +4.14%、半導体株指数 +8.65% と急騰したが、引け後にマイクロンが約6%下落。BTC は FOMC 当日（12/9）の終値から7日で -12.31% と、過去の目安（平均 -2.4%）より大きく下げた。きょうは日銀会合の結果（正午ごろ、1.25%→1.50% の利上げがほぼ100%織り込み済み）と総裁会見（15:30）。ドル円は 161.50円前後、朝の全国CPI（コア +2.6%）は予想どおり。円建ての価格は円相場の影響を直接受ける（円高なら円建て価格は下がりやすい）。きょうは米国の株価指数・オプションの四半期の清算日と、BTC・ETH のオプション満期。12/23 に米PCE物価指数とGDP、12/25 は米国休場。",
+      "sources": ["https://univest.in/blogs/fomc-outcome-december-2026-fed-hikes-25-bps-dot-plot-kevin-warsh-us-stocks", "https://www.thornhillfinancialservices.net/market-commentary/market-commentary-december-14th-2026/", "https://www.babypips.com/news/daily-financial-forex-market-recap-2026-12-17", "https://thecompanychronicle.com/story/stocks-close-sp500-up-3-2-percent-nasdaq-4-1-percent-chips-december-17-2026", "https://www.jp-bond.com/nichigin-kaigi", "https://fx.minkabu.jp/news/387534", "https://fx.minkabu.jp/news/387543", "https://www.gaitame.com/media/entry/2026/12/18/080021", "https://www.aicoin.com/en/article/559538", "research/proposals/014-shocks.md"]
+    },
+    {
+      "topic": "出来事",
+      "finding": "正式な措置ではないもの：(1) 米SEC の企業金融局スタッフが 12/16 に「オンチェーン貸出プールに関する声明」を出し、証券でない暗号資産だけを扱う一定の貸出プールは証券取引に当たらないとの見解を示した。スタッフの見解で法的な効力はなく、委員会の規則ではない。ETH の相対的な強さの材料とする記事は1本だけで、他の記事は触れていない。原文（sec.gov）は読めず、二次情報3件で確認。(2) 米国株の急騰のきっかけは、商務長官の上院での証言（対中の半導体輸出規制について）で、発言であって決定ではない。事実として確認できたもの：ストラテジー社の買い増しは 500BTC と小さく、同社株は 12/17 に 9% 下げたとの報道。12/11 に Hylo で 986万ドルの不正流出。採掘難易度は前週 -7.2%。",
+      "sources": ["https://defiprime.com/sec-staff-onchain-lending-pool-controls", "https://vasptracker.com/en/news/2026-12-17-sec-staff-say-certain-permissionless-defi-lending-pools-do-not-involve-securities/", "https://www.cryptotimes.io/2026/12/17/sec-staff-says-certain-defi-lending-pools-are-not-securities/", "https://www.fool.com/coverage/stock-market-today/2026/12/17/crypto-market-today-dec-17-crypto-rebounds-as-sec-clarifies-defi-lending-rules/", "https://cryptobriefing.com/bitcoin-rises-tech-stocks-rally-dollar-slips/", "https://fxstreet.com/cryptocurrencies/news/bitcoin-price-forecast-etf-outflows-and-usd-strength-keep-btc-bulls-on-the-defensive-202612171111", "https://martyau79.substack.com/p/15dec2026-crypto-and-macro-liquidity"]
+    },
+    {
+      "topic": "市場の空気",
+      "finding": "恐怖と欲の指数（0が極端な恐怖、100が極端な欲）は 8〜9 で「極端な恐怖」。11月中旬から20日以上続いており、12/15〜16 には 4〜5 まで下がった。悲観に大きく偏っているので、空売りの買い戻しによる急な戻り（12/17 のような動き）が起きやすい。一方、オプション市場は 12/25 の満期に BTC が4万ドルを下回る確率を約25%と見ている。",
+      "sources": ["https://www.coinglass.com/currencies/BTC", "https://invezz.com/en-ae/news/2026/12/17/bitcoin-price-today-rebounds-to-highest-since-tuesday-despite-etf-outflows/", "https://cryptobriefing.com/crypto-fear-index-drops-to-6-bitcoin/", "https://crypto.news/bitcoin-price-40k-risk-via-btc-santa-rally/"]
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "H1",
+      "claim": "12/17 の反発は続かない。BTC の日足終値は、12/24 の日足まで 7,870,000円（12/13 の高値）を上回らない。",
+      "basis": "上げの中身は空売りの買い戻し（強制決済の82%が空売り側）で、ETF は5営業日続けて流出、BTC の出来高は20日平均より少なく、終値は高値 7,500,000円から大きく押し戻された。米・欧・日の利上げとドル高という背景も変わっていない。",
+      "invalidated_if": "2026-12-18〜12-24 のどれかの日足で、btc_jpy の終値が 7,870,000円を上回る。",
+      "check_by": "2026-12-25"
+    },
+    {
+      "id": "H2",
+      "claim": "きょうの日銀の利上げ（1.25%→1.50%）は織り込み済みで、急落のきっかけにはならない。12/18 の日足（日本時間 12/19 朝9時まで）で、BTC は 12/16 の安値 6,900,000円を割らない。",
+      "basis": "利上げは市場でほぼ100%織り込まれ、朝の全国CPIも予想どおりで、ドル円は 161.50円前後で落ち着いている。12/16 の再下落は 12/5 の安値より上で止まった。",
+      "invalidated_if": "12/18 の日足で btc_jpy の安値が 6,900,000円を下回る。または、日銀の決定が 1.50% への利上げ以外（据え置き、より大きな利上げ）になる。その場合は値段にかかわらず前提が崩れたと扱う。",
+      "check_by": "2026-12-19"
+    },
+    {
+      "id": "H3",
+      "claim": "相場の重しである ETF からの流出は止まらない。米国の現物ビットコインETFの 12/17〜12/23 の5営業日の合計は、純流出になる。",
+      "basis": "12/16 まで5営業日連続で流出し、直近3日で -8.255億ドル。ドル指数は21カ月ぶりの高値圏、米10年債利回りは5%近辺、ステーブルコインの残高も減っていて、資金が戻る材料が見当たらない。",
+      "invalidated_if": "12/17〜12/23 の5営業日の合計が純流入になる（Farside か SoSoValue の公表値）。純流入なら、下落という相場観そのものを見直す。",
+      "check_by": "2026-12-24"
+    }
+  ],
+  "plan": {
+    "take": [
+      "見送りが基本。きょうは相場観を確かめる日とする",
+      "空売りは、日銀の結果と総裁会見（15:30）を通過したあとで、BTC・ETH が戻り高値を抜けないまま出来高を伴って下げるシグナルが出て、PLAYBOOK の空売りの決まり（戻りが弱いことの確認、利益が損切り幅の2倍以上）を満たすときだけ、小さく検討する"
+    ],
+    "avoid": [
+      "上がったあとを追いかける買い（出来高急増・高値更新のシグナル）。日足は全銘柄で下向き、「勢い」の判定は全銘柄0",
+      "日銀の結果発表（正午ごろ）から総裁会見の終わりまでの新規売買",
+      "直近の安値圏を売り込む空売り。悲観が極端で、買い戻しによる急な戻りが起きやすい",
+      "売買の薄い銘柄（ltc_jpy、xlm_jpy）"
+    ],
+    "max_risk_pct": 0.5
+  },
+  "calls": [
+    {"pair": "btc_jpy", "horizon_days": 1, "direction": "下"},
+    {"pair": "btc_jpy", "horizon_days": 7, "direction": "下"},
+    {"pair": "eth_jpy", "horizon_days": 1, "direction": "下"},
+    {"pair": "eth_jpy", "horizon_days": 7, "direction": "下"}
+  ],
+  "positions_review": [],
+  "review_of_previous": [],
+  "unknowns": [
+    "日銀会合の結果と総裁会見の内容（これを書いた時点では未発表）",
+    "12/17 の米国現物ETFの資金の出入りの確定値（部分値 -1,510万ドルしか出ていない）",
+    "ETH の先物の資金調達率・建玉・強制決済（ページが読めなかった）",
+    "取引所への入出金のデータ（どの出どころにもなかった）",
+    "SEC スタッフの声明の原文（sec.gov は読めず、二次情報3件で内容を確認した）。声明が事前に予想されていたか、委員の反対意見があるかも分からない",
+    "日本時間 12/18 の8時台に全銘柄が約2%下げた原因（確認できなかった）",
+    "建玉の24時間の増減（同じページの中で +1.41% と -1.96% が食い違っていた）",
+    "米10年債利回りの終値（出どころにより 4.97%〜4.995%）と、12/5 の BTC のドル建て安値（40,832ドルと40,864ドルで食い違い）",
+    "4つの予想のうち、1日後の2つは特に確信が弱い。日足の値幅は平均 7% 台と大きく、日銀と米国の清算日が重なるため、向きの根拠は「買い戻し主体の戻りは続きにくい」という一点だけ",
+    "12/24 の米国市場の短縮取引の有無と、FOMC 議事要旨の公表日（確認できなかった）"
+  ]
+}
