@@ -15,8 +15,58 @@
   60,
   90
  ],
- "last_bar": "2026-12-16",
- "status": "開始待ち",
- "computed_bar": 1797379200000,
- "updated_at": "2026-12-17T21:48:33+09:00"
+ "last_bar": "2026-12-17",
+ "model": {
+  "samples": 867,
+  "profitable_share": 0.436,
+  "trained_through": "2026-12-17"
+ },
+ "bars_sha256": "f6151dbf03e7056f",
+ "next": {
+  "dynamic": {
+   "btc_jpy": {
+    "long_pct": 0.0,
+    "short": true
+   },
+   "eth_jpy": {
+    "long_pct": 0.0,
+    "short": true
+   }
+  },
+  "size": {
+   "btc_jpy": {
+    "long_pct": 0.0,
+    "short": true
+   },
+   "eth_jpy": {
+    "long_pct": 0.0,
+    "short": true
+   }
+  },
+  "volume": {
+   "btc_jpy": {
+    "long_pct": 0.0,
+    "short": true
+   },
+   "eth_jpy": {
+    "long_pct": 0.0,
+    "short": true
+   }
+  },
+  "meta": {
+   "btc_jpy": {
+    "long_pct": 0.0,
+    "short": false
+   },
+   "eth_jpy": {
+    "long_pct": 0.0,
+    "short": false
+   }
+  }
+ },
+ "next_day": "2026-12-18",
+ "status": "開始（最初の成績は、開始日の日足が確定してから）",
+ "days": 0,
+ "computed_bar": 1797465600000,
+ "updated_at": "2026-12-18T09:23:13+09:00"
 }
