@@ -15,13 +15,13 @@
   60,
   90
  ],
- "last_bar": "2026-12-17",
+ "last_bar": "2026-12-18",
  "model": {
   "samples": 867,
   "profitable_share": 0.436,
   "trained_through": "2026-12-17"
  },
- "bars_sha256": "f6151dbf03e7056f",
+ "bars_sha256": "8090a5cdbb80bb30",
  "next": {
   "dynamic": {
    "btc_jpy": {
@@ -64,9 +64,117 @@
    }
   }
  },
- "next_day": "2026-12-18",
- "status": "開始（最初の成績は、開始日の日足が確定してから）",
- "days": 0,
- "computed_bar": 1797465600000,
- "updated_at": "2026-12-18T09:23:13+09:00"
+ "next_day": "2026-12-19",
+ "status": "稼働中",
+ "days": 1,
+ "rules": {
+  "dynamic": {
+   "return_pct": -0.79,
+   "max_dd_pct": 0.79,
+   "sharpe": null,
+   "final": 0.9920796604446444,
+   "trades": 3,
+   "stops": 1,
+   "halted": false,
+   "cost_pct": 0.061,
+   "positions": {
+    "btc_jpy": {
+     "long_pct": 0.0,
+     "short_pct": 10.312814951724764,
+     "short_entry": 7235804.0
+    },
+    "eth_jpy": {
+     "long_pct": 0.0,
+     "short_pct": 0.0,
+     "short_entry": null
+    }
+   }
+  },
+  "size": {
+   "return_pct": -0.79,
+   "max_dd_pct": 0.79,
+   "sharpe": null,
+   "final": 0.9920796604446444,
+   "trades": 3,
+   "stops": 1,
+   "halted": false,
+   "cost_pct": 0.061,
+   "positions": {
+    "btc_jpy": {
+     "long_pct": 0.0,
+     "short_pct": 10.312814951724764,
+     "short_entry": 7235804.0
+    },
+    "eth_jpy": {
+     "long_pct": 0.0,
+     "short_pct": 0.0,
+     "short_entry": null
+    }
+   }
+  },
+  "volume": {
+   "return_pct": -0.79,
+   "max_dd_pct": 0.79,
+   "sharpe": null,
+   "final": 0.9920796604446444,
+   "trades": 3,
+   "stops": 1,
+   "halted": false,
+   "cost_pct": 0.061,
+   "positions": {
+    "btc_jpy": {
+     "long_pct": 0.0,
+     "short_pct": 10.312814951724764,
+     "short_entry": 7235804.0
+    },
+    "eth_jpy": {
+     "long_pct": 0.0,
+     "short_pct": 0.0,
+     "short_entry": null
+    }
+   }
+  },
+  "meta": {
+   "return_pct": 0.0,
+   "max_dd_pct": 0.0,
+   "sharpe": null,
+   "final": 1.0,
+   "trades": 0,
+   "stops": 0,
+   "halted": false,
+   "cost_pct": 0.0,
+   "positions": {
+    "btc_jpy": {
+     "long_pct": 0.0,
+     "short_pct": 0.0,
+     "short_entry": null
+    },
+    "eth_jpy": {
+     "long_pct": 0.0,
+     "short_pct": 0.0,
+     "short_entry": null
+    }
+   }
+  }
+ },
+ "series": {
+  "days": [
+   "2026-12-18"
+  ],
+  "dynamic": [
+   0.99208
+  ],
+  "size": [
+   0.99208
+  ],
+  "volume": [
+   0.99208
+  ],
+  "meta": [
+   1.0
+  ]
+ },
+ "refs": {},
+ "computed_bar": 1797552000000,
+ "updated_at": "2026-12-19T09:23:19+09:00"
 }
