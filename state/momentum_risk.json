@@ -66,21 +66,21 @@
  "peak": 1000000,
  "max_dd_pct": 0.0,
  "halted_at": null,
- "last_day": 1797638400000,
+ "last_day": 1797724800000,
  "latest": {
   "btc_jpy": {
    "long": false,
-   "below": 59,
-   "return_pct": -20.823,
+   "below": 63,
+   "return_pct": -20.1989,
    "action": "現金"
   },
   "eth_jpy": {
    "long": false,
-   "below": 150,
-   "return_pct": -4.7231,
+   "below": 148,
+   "return_pct": -5.2377,
    "action": "現金"
   }
  },
- "checks": 6,
+ "checks": 8,
  "missing": 0
 }

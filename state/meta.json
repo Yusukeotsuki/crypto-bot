@@ -2,12 +2,13 @@
  "cooldowns": {
   "volume_surge:ltc_jpy": 1797466323031,
   "volume_surge:xlm_jpy": 1797486105369,
-  "volume_surge:doge_jpy": 1797531741278
+  "volume_surge:doge_jpy": 1797531741278,
+  "trend_cross:ltc_jpy:2026-12-19": 1797728008018
  },
  "last_daily": "2026-12-20",
  "outlook_seen": [
   "2026-12-19T09:34:00+09:00",
-  2,
+  4,
   0
  ]
 }
