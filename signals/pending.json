@@ -1,18 +1,1 @@
-[
- {
-  "key": "trend_cross:ltc_jpy:2026-12-19@2026-12-20T09",
-  "id": "trend_cross",
-  "label": "流れの転換",
-  "type": "ma_cross",
-  "pair": "ltc_jpy",
-  "direction": "up",
-  "time": "2026-12-20T09:53:28+09:00",
-  "facts": {
-   "平均の日数": 50,
-   "平均の値": 7026.32,
-   "日足の終値": 7116.0
-  },
-  "holding": null,
-  "short_allowed": false
- }
-]
+[]
