@@ -12,7 +12,7 @@
    "risk_per_unit": 845.3491999999997,
    "opened_at": "2026-12-17T09:12:03+09:00",
    "opened_ms": 1797466323031,
-   "last_check_ms": 1797814800000,
+   "last_check_ms": 1797876000000,
    "decision": "baseline:volume_surge"
   },
   "doge_jpy": {
@@ -26,7 +26,7 @@
    "risk_per_unit": 1.1937409999999993,
    "opened_at": "2026-12-18T03:22:21+09:00",
    "opened_ms": 1797531741278,
-   "last_check_ms": 1797814800000,
+   "last_check_ms": 1797876000000,
    "decision": "baseline:volume_surge"
   },
   "btc_jpy": {
@@ -40,7 +40,7 @@
    "risk_per_unit": 1076239.62,
    "opened_at": "2026-12-21T09:23:01+09:00",
    "opened_ms": 1797812581378,
-   "last_check_ms": 1797814800000,
+   "last_check_ms": 1797876000000,
    "decision": "baseline:volume_surge"
   }
  },
