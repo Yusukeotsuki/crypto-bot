@@ -1,1 +1,18 @@
-[]
+[
+ {
+  "key": "volume_surge:btc_jpy@2026-12-21T09",
+  "id": "volume_surge",
+  "label": "出来高急増",
+  "type": "volume_surge",
+  "pair": "btc_jpy",
+  "direction": "up",
+  "time": "2026-12-21T09:23:01+09:00",
+  "facts": {
+   "出来高の倍率": 7.4,
+   "1時間の値動き_pct": 0.8,
+   "普段の1時間の値動き_pct": 0.505
+  },
+  "holding": null,
+  "short_allowed": true
+ }
+]

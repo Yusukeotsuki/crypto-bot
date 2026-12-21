@@ -1,5 +1,5 @@
 {
- "cash": 781345.5244610759,
+ "cash": 712492.236894012,
  "positions": {
   "ltc_jpy": {
    "side": "long",
@@ -12,7 +12,7 @@
    "risk_per_unit": 845.3491999999997,
    "opened_at": "2026-12-17T09:12:03+09:00",
    "opened_ms": 1797466323031,
-   "last_check_ms": 1797789600000,
+   "last_check_ms": 1797811200000,
    "decision": "baseline:volume_surge"
   },
   "xlm_jpy": {
@@ -26,7 +26,7 @@
    "risk_per_unit": 2.3628979999999977,
    "opened_at": "2026-12-17T14:41:45+09:00",
    "opened_ms": 1797486105369,
-   "last_check_ms": 1797789600000,
+   "last_check_ms": 1797811200000,
    "decision": "baseline:volume_surge"
   },
   "doge_jpy": {
@@ -40,7 +40,21 @@
    "risk_per_unit": 1.1937409999999993,
    "opened_at": "2026-12-18T03:22:21+09:00",
    "opened_ms": 1797531741278,
-   "last_check_ms": 1797789600000,
+   "last_check_ms": 1797811200000,
+   "decision": "baseline:volume_surge"
+  },
+  "btc_jpy": {
+   "side": "long",
+   "qty": 0.0092,
+   "entry": 7476576.42,
+   "entry_net": 7484052.996419999,
+   "stop": 6400336.8,
+   "initial_stop": 6400336.8,
+   "take_profit": 9617846.4,
+   "risk_per_unit": 1076239.62,
+   "opened_at": "2026-12-21T09:23:01+09:00",
+   "opened_ms": 1797812581378,
+   "last_check_ms": 1797812581378,
    "decision": "baseline:volume_surge"
   }
  },
@@ -50,6 +64,6 @@
  "started_at": "2026-12-17T08:29:50+09:00",
  "start_equity": 1000000.0,
  "start_btc_price": 7136731.0,
- "fees_paid": 262.070885584008,
+ "fees_paid": 330.855388648008,
  "trades": []
 }
