@@ -1,10 +1,10 @@
 {
  "by_horizon": {
   "1": {
-   "n": 4,
+   "n": 6,
    "hit": 0,
    "flat": 0,
-   "same": 4
+   "same": 6
   },
   "7": {
    "n": 0,
@@ -13,8 +13,8 @@
    "same": 0
   }
  },
- "scored": 4,
- "pending": 8,
+ "scored": 6,
+ "pending": 6,
  "excluded_late": 0,
  "unreadable": 0,
  "recent": [
@@ -52,6 +52,24 @@
    "call": "横ばい",
    "actual": "上",
    "return_pct": 3.27,
+   "hit": false
+  },
+  {
+   "date": "2026-12-21",
+   "pair": "btc_jpy",
+   "horizon_days": 1,
+   "call": "横ばい",
+   "actual": "下",
+   "return_pct": -2.84,
+   "hit": false
+  },
+  {
+   "date": "2026-12-21",
+   "pair": "eth_jpy",
+   "horizon_days": 1,
+   "call": "横ばい",
+   "actual": "下",
+   "return_pct": -3.31,
    "hit": false
   }
  ]
