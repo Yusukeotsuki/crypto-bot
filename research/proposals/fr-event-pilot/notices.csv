@@ -1,0 +1,11 @@
+venue,asset,restriction,stop_jst,resumption_jst,posted_or_updated_jst,decision,url
+SBI VC,AVAX,deposit_outbound_queued,2025-11-20 01:00,unknown,2025-11-24,出庫受付可能だが実行は安定稼働確認後・時刻不明,https://www.sbivc.co.jp/newsview/2ek1sz-hd
+SBI VC,AVAX,deposit_outbound_queued,2024-12-17 02:00,unknown,2024-12-18,出庫実行と再開時刻を特定不可,https://www.sbivc.co.jp/newsview/ydxsh8vv13r
+SBI VC,OAS,deposit_outbound_queued,2024-07-25 21:30,unknown,2024-07-26,出庫実行と再開時刻を特定不可,https://www.sbivc.co.jp/newsview/hh560mk8u8
+GMO,BTC,withdrawal_plan,2026-12-15 10:30 scheduled,2026-12-15 18:30 scheduled,see_source,逆方向かつ予定,https://coin.z.com/jp/news/2026/12/16836/
+GMO,LTC,withdrawal_plan,2026-12-16 10:30 scheduled,2026-12-16 18:30 scheduled,see_source,逆方向かつ予定,https://coin.z.com/jp/news/2026/12/16836/
+GMO,ATOM,both,unknown,2026-12-02 01:35,2026-12-15,両方向停止・発表遅れ,https://coin.z.com/jp/news/2026/12/16806/
+GMO,DOT,both,unknown,2023-12-22 10:00,2023-12-22 10:00,両方向停止,https://coin.z.com/jp/news/2023/12/12241/
+GMO,DOT,both,unknown,2021-05-26 11:20 deposit / 16:00 withdrawal,2021-05-26 16:00,入庫が先に再開したため対象外,https://coin.z.com/jp/news/2021/05/7795/
+Zaif,multiple,domestic_venues_both,2026-11-30,unknown,2026-11-30,一部経路のみ両方向・Sygna重複注意,https://corp.zaif.jp/info/20261130-1?hs_amp=true
+OKJ,multiple,domestic_venues_both,2026-11-30,unknown,2026-12-01 15:00,再開追記時刻と実効時刻は別・一部経路のみ両方向・Sygna重複注意,https://support.okj.com/hc/ja/articles/64870909702041
