@@ -15,13 +15,13 @@
   60,
   90
  ],
- "last_bar": "2026-12-21",
+ "last_bar": "2026-12-22",
  "model": {
   "samples": 867,
   "profitable_share": 0.436,
   "trained_through": "2026-12-17"
  },
- "bars_sha256": "28ccfe609d10f154",
+ "bars_sha256": "92770a88476db015",
  "next": {
   "dynamic": {
    "btc_jpy": {
@@ -64,72 +64,72 @@
    }
   }
  },
- "next_day": "2026-12-22",
+ "next_day": "2026-12-23",
  "status": "稼働中",
- "days": 4,
+ "days": 5,
  "rules": {
   "dynamic": {
-   "return_pct": -0.5,
-   "max_dd_pct": 1.43,
-   "sharpe": -3.94,
-   "final": 0.9949534021668036,
+   "return_pct": -1.46,
+   "max_dd_pct": 1.46,
+   "sharpe": -8.76,
+   "final": 0.9854342243650869,
    "trades": 6,
    "stops": 2,
    "halted": false,
-   "cost_pct": 0.135,
+   "cost_pct": 0.143,
    "positions": {
     "btc_jpy": {
      "long_pct": 0.0,
-     "short_pct": 9.463607632565338,
+     "short_pct": 10.15845199621081,
      "short_entry": 7624001.0
     },
     "eth_jpy": {
      "long_pct": 0.0,
-     "short_pct": 9.780564828508805,
+     "short_pct": 10.22957709797961,
      "short_entry": 245259.0
     }
    }
   },
   "size": {
-   "return_pct": -0.5,
-   "max_dd_pct": 1.43,
-   "sharpe": -3.94,
-   "final": 0.9949534021668036,
+   "return_pct": -1.46,
+   "max_dd_pct": 1.46,
+   "sharpe": -8.76,
+   "final": 0.9854342243650869,
    "trades": 6,
    "stops": 2,
    "halted": false,
-   "cost_pct": 0.135,
+   "cost_pct": 0.143,
    "positions": {
     "btc_jpy": {
      "long_pct": 0.0,
-     "short_pct": 9.463607632565338,
+     "short_pct": 10.15845199621081,
      "short_entry": 7624001.0
     },
     "eth_jpy": {
      "long_pct": 0.0,
-     "short_pct": 9.780564828508805,
+     "short_pct": 10.22957709797961,
      "short_entry": 245259.0
     }
    }
   },
   "volume": {
-   "return_pct": -0.5,
-   "max_dd_pct": 1.43,
-   "sharpe": -3.94,
-   "final": 0.9949534021668036,
+   "return_pct": -1.46,
+   "max_dd_pct": 1.46,
+   "sharpe": -8.76,
+   "final": 0.9854342243650869,
    "trades": 6,
    "stops": 2,
    "halted": false,
-   "cost_pct": 0.135,
+   "cost_pct": 0.143,
    "positions": {
     "btc_jpy": {
      "long_pct": 0.0,
-     "short_pct": 9.463607632565338,
+     "short_pct": 10.15845199621081,
      "short_entry": 7624001.0
     },
     "eth_jpy": {
      "long_pct": 0.0,
-     "short_pct": 9.780564828508805,
+     "short_pct": 10.22957709797961,
      "short_entry": 245259.0
     }
    }
@@ -162,27 +162,32 @@
    "2026-12-18",
    "2026-12-19",
    "2026-12-20",
-   "2026-12-21"
+   "2026-12-21",
+   "2026-12-22"
   ],
   "dynamic": [
    0.99208,
    0.985671,
    0.988942,
-   0.994953
+   0.994953,
+   0.985434
   ],
   "size": [
    0.99208,
    0.985671,
    0.988942,
-   0.994953
+   0.994953,
+   0.985434
   ],
   "volume": [
    0.99208,
    0.985671,
    0.988942,
-   0.994953
+   0.994953,
+   0.985434
   ],
   "meta": [
+   1.0,
    1.0,
    1.0,
    1.0,
@@ -191,7 +196,7 @@
  },
  "refs": {
   "持ち続ける": {
-   "return_pct": 2.0,
+   "return_pct": 7.0,
    "max_dd_pct": 4.8
   },
   "28日": {
@@ -203,6 +208,6 @@
    "max_dd_pct": 0.0
   }
  },
- "computed_bar": 1797811200000,
- "updated_at": "2026-12-22T09:23:11+09:00"
+ "computed_bar": 1797897600000,
+ "updated_at": "2026-12-23T09:23:17+09:00"
 }
