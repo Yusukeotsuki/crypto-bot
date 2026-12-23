@@ -5,11 +5,12 @@
   "volume_surge:doge_jpy": 1797985397160,
   "trend_cross:ltc_jpy:2026-12-19": 1797728008018,
   "volume_surge:btc_jpy": 1797812581378,
-  "trend_cross:ltc_jpy:2026-12-21": 1797898991897
+  "trend_cross:ltc_jpy:2026-12-21": 1797898991897,
+  "volume_surge:sui_jpy": 1797991991283
  },
  "last_daily": "2026-12-23",
  "outlook_seen": [
-  "2026-12-22T09:35:48+09:00",
+  "2026-12-23T09:32:27+09:00",
   8,
   0
  ]
