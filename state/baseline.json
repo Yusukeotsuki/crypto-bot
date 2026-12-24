@@ -12,7 +12,7 @@
    "risk_per_unit": 1076239.62,
    "opened_at": "2026-12-21T09:23:01+09:00",
    "opened_ms": 1797812581378,
-   "last_check_ms": 1798081200000,
+   "last_check_ms": 1798135200000,
    "decision": "baseline:volume_surge"
   },
   "doge_jpy": {
@@ -26,7 +26,7 @@
    "risk_per_unit": 1.286783999999999,
    "opened_at": "2026-12-23T09:23:17+09:00",
    "opened_ms": 1797985397160,
-   "last_check_ms": 1798081200000,
+   "last_check_ms": 1798135200000,
    "decision": "baseline:volume_surge"
   }
  },
