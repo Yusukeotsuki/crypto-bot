@@ -4,6 +4,7 @@ import csv
 import json
 import re
 import time
+import urllib.error
 import urllib.request
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -23,13 +24,18 @@ def rpc(method, *params):
     if method not in METHODS:
         raise ValueError('read method not allowed')
     body = json.dumps(dict(jsonrpc='2.0', id=1, method=method, params=params)).encode()
-    req = urllib.request.Request('https://mainnet.base.org', body,
-                                 {'Content-Type': 'application/json'})
+    req = urllib.request.Request('https://base-rpc.publicnode.com', body,
+                                 {'Content-Type': 'application/json', 'User-Agent': 'base-receipts-research/1.0'})
     for delay in (.4, 1.5, 4):
         time.sleep(delay)
         try:
             with urllib.request.urlopen(req, timeout=15) as r:
                 obj = json.load(r)
+        except urllib.error.HTTPError as exc:
+            problem = f'HTTP {exc.code}'
+            if exc.code not in (429, 500, 502, 503, 504):
+                break
+            continue
         except (OSError, ValueError) as exc:
             problem = type(exc).__name__
             continue
@@ -70,7 +76,7 @@ def classify(tx, receipt):
         topics = [v.lower() for v in item['topics']]
         if not topics:
             continue
-        if topics[0] == REFILL or dst == BRIDGE:
+        if topics[0] == REFILL:
             flags.add('refill')
         if topics[0] == ZORA:
             flags.add('distribution')
@@ -206,7 +212,7 @@ def main():
     print(json.dumps(report, sort_keys=True))
     if opts.cases:
         for r in rows:
-            print(r['tx'], r['label'], r['flags'], r['weth_wei'], r['fee_wei'])
+            print(r['tx'], r['block'], r['selector'], r['label'], r['flags'], r['weth_wei'], r['fee_wei'])
     opts.out.write_text(json.dumps(dict(summary=report, records=rows), indent=2)+'\n')
 
 
