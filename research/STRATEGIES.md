@@ -25,5 +25,6 @@
 | ATR・追随決済・保有期限・軽量化・外部市場 | Codex | Codex（研究のみ） | 再実行で表の378個が一致（同じコードの再現。コードの読み込みはまだ） | 過去検証済み、採用保留 | `research/verification/exits.py` | [結果](proposals/012-exits.md) |
 | 政策・発言・暗号技術の報道と相場の方向 | Codex | Codex（研究のみ） | 再実行で表の18個が一致。出どころの一覧は17件中2件を確認 | 公表日14件を事後調査、採用保留 | `research/verification/events.py`、`event_study.py` | [結果](proposals/013-events.md) |
 | 金利予想の変化・関税と先物建玉、ニュース解釈の採点 | Codex | Codex（研究のみ） | 再実行で表の75個が一致。毎朝の手順への追加（2a・2b）はそのままは入れず、考え方だけを `OUTLOOK.md` に反映 | 35公表日を調査。確率の検証は未開始 | `research/verification/shocks.py`、`news_forecasts.py` | [結果](proposals/014-shocks.md) |
+| Baseの実行者・受取人と費用の照合 | Codex | Codex（読取のみ） | 未実施 | 探索。固定12件と別の連続12ブロックを確認 | [実装](base_receipts/README.md) | [提案・観測結果](proposals/015-base-receipts.md) |
 
 PR の確認の記録：[#3・#4](verification/2026-12-17-pr3-pr4-switching.md)、[#5〜#10](verification/2026-12-17-pr5-pr8-filters-ml.md)、[#13〜#16](verification/2026-12-18-pr13-pr15.md)。
