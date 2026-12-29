@@ -1,0 +1,143 @@
+{
+  "run_url": "https://github.com/Yusukeotsuki/crypto-bot/actions/runs/52612842180",
+  "commit": "1bebd43af4c6636668034100c7fbe6380f1e4c38",
+  "summaries": [
+    {
+      "blocks": [
+        76803383,
+        76803455
+      ],
+      "counts": {
+        "no_excess": 9,
+        "review": 3
+      },
+      "groups": [],
+      "sample": "selected",
+      "weth_calls": 12
+    },
+    {
+      "blocks": [
+        76931539,
+        76931550
+      ],
+      "counts": {
+        "failed": 11,
+        "no_excess": 252,
+        "review": 26
+      },
+      "groups": [],
+      "sample": "consecutive",
+      "weth_calls": 23
+    }
+  ],
+  "cases": [
+    {
+      "tx": "0x2fd7f314632080552eef5ed7842796bb1343eb7eee0cb786fabcef58223f7c4c",
+      "block": 76803455,
+      "selector": "0x13d79a0b",
+      "label": "no_excess",
+      "flags": "",
+      "net_weth_wei": "0",
+      "fee_wei": "2746278753726"
+    },
+    {
+      "tx": "0x324cc1080c8ece7a02b42df310cec850f6dfff6d2aa6dd6b984367bd0557e84f",
+      "block": 76803447,
+      "selector": "0x3593564c",
+      "label": "review",
+      "flags": "distribution,other_out",
+      "net_weth_wei": "0",
+      "fee_wei": "4872761115623"
+    },
+    {
+      "tx": "0x4428218362108d76f882e7fafc8bb6ce32fcce5b980076309f113ddb2f6308e2",
+      "block": 76803445,
+      "selector": "0x9d83fd7f",
+      "label": "no_excess",
+      "flags": "",
+      "net_weth_wei": "0",
+      "fee_wei": "11087809571265"
+    },
+    {
+      "tx": "0xe05d50a9b590a240923d927d5a6314371882944573c1aadf6e06a69e1345baf5",
+      "block": 76803438,
+      "selector": "0x6fadcf72",
+      "label": "no_excess",
+      "flags": "",
+      "net_weth_wei": "0",
+      "fee_wei": "14525792196998"
+    },
+    {
+      "tx": "0x090f4e286289aa03a9d59f51cdf25b4e03ca52bd6891bf1f55b28655c33b594e",
+      "block": 76803437,
+      "selector": "0x454fcdb1",
+      "label": "no_excess",
+      "flags": "",
+      "net_weth_wei": "0",
+      "fee_wei": "5643387708820"
+    },
+    {
+      "tx": "0x94cffc15e549ba25c19835a0ff8e9516d5d53c0e4e512fefad32f9dcbb6f0c6f",
+      "block": 76803437,
+      "selector": "0x9f40a7b3",
+      "label": "review",
+      "flags": "burn",
+      "net_weth_wei": "375924981903634",
+      "fee_wei": "5854896881538"
+    },
+    {
+      "tx": "0x4c90050ae7b5e0f654554193e566fd17f67afbe4cb42c115d35a1afea0b656f5",
+      "block": 76803433,
+      "selector": "0xd8412143",
+      "label": "no_excess",
+      "flags": "",
+      "net_weth_wei": "0",
+      "fee_wei": "15349782099218"
+    },
+    {
+      "tx": "0x13cbd8054ed9ade3c9ac2b83610222a2153d84627c11703dff8b04fdda9a6d4e",
+      "block": 76803427,
+      "selector": "0xe21fd0e9",
+      "label": "review",
+      "flags": "other_in",
+      "net_weth_wei": "-3923611560516122",
+      "fee_wei": "1303592042846"
+    },
+    {
+      "tx": "0x0b9989fad150529c18dd9d95b1940f1721569a68ad456250fd745307e3e75b3e",
+      "block": 76803412,
+      "selector": "0x119c1912",
+      "label": "no_excess",
+      "flags": "",
+      "net_weth_wei": "0",
+      "fee_wei": "14332357058900"
+    },
+    {
+      "tx": "0x06f80bf0dc1877ebabe3b816b531036cb08ef8c07f0905be5e9e8855782e6b9f",
+      "block": 76803399,
+      "selector": "0x119c1912",
+      "label": "no_excess",
+      "flags": "",
+      "net_weth_wei": "0",
+      "fee_wei": "11152385342859"
+    },
+    {
+      "tx": "0x0eec154a0b6b48810d9cd94e0d7fdeb03ae311a14926647787f89158d0e8e774",
+      "block": 76803386,
+      "selector": "0xa787574d",
+      "label": "no_excess",
+      "flags": "",
+      "net_weth_wei": "0",
+      "fee_wei": "6072677372213"
+    },
+    {
+      "tx": "0xca4b9f2f7f0023b11656784a7ed0c29b2afb521413e83aa0df408f42dc052800",
+      "block": 76803383,
+      "selector": "0xcef6d209",
+      "label": "no_excess",
+      "flags": "",
+      "net_weth_wei": "0",
+      "fee_wei": "8330508246742"
+    }
+  ]
+}
