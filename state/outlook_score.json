@@ -1,41 +1,23 @@
 {
  "by_horizon": {
   "1": {
-   "n": 20,
+   "n": 22,
    "hit": 8,
    "flat": 5,
    "same": 11
   },
   "7": {
-   "n": 8,
-   "hit": 1,
-   "flat": 1,
+   "n": 10,
+   "hit": 2,
+   "flat": 3,
    "same": 2
   }
  },
- "scored": 28,
- "pending": 16,
+ "scored": 32,
+ "pending": 12,
  "excluded_late": 0,
  "unreadable": 0,
  "recent": [
-  {
-   "date": "2026-12-23",
-   "pair": "btc_jpy",
-   "horizon_days": 1,
-   "call": "下",
-   "actual": "下",
-   "return_pct": -1.72,
-   "hit": true
-  },
-  {
-   "date": "2026-12-23",
-   "pair": "eth_jpy",
-   "horizon_days": 1,
-   "call": "下",
-   "actual": "下",
-   "return_pct": -1.0,
-   "hit": true
-  },
   {
    "date": "2026-12-24",
    "pair": "btc_jpy",
@@ -125,6 +107,24 @@
    "actual": "横ばい",
    "return_pct": 0.11,
    "hit": true
+  },
+  {
+   "date": "2026-12-29",
+   "pair": "btc_jpy",
+   "horizon_days": 1,
+   "call": "横ばい",
+   "actual": "下",
+   "return_pct": -1.77,
+   "hit": false
+  },
+  {
+   "date": "2026-12-29",
+   "pair": "eth_jpy",
+   "horizon_days": 1,
+   "call": "横ばい",
+   "actual": "下",
+   "return_pct": -2.16,
+   "hit": false
   }
  ]
 }
