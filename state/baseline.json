@@ -1,20 +1,6 @@
 {
- "cash": 934914.0705975604,
+ "cash": 909118.3789996683,
  "positions": {
-  "btc_jpy": {
-   "side": "long",
-   "qty": 0.0092,
-   "entry": 7476576.42,
-   "entry_net": 7484052.996419999,
-   "stop": 6400336.8,
-   "initial_stop": 6400336.8,
-   "take_profit": 9617846.4,
-   "risk_per_unit": 1076239.62,
-   "opened_at": "2026-12-21T09:23:01+09:00",
-   "opened_ms": 1797812581378,
-   "last_check_ms": 1798642800000,
-   "decision": "baseline:volume_surge"
-  },
   "doge_jpy": {
    "side": "short",
    "qty": 7688.37,
@@ -26,17 +12,31 @@
    "risk_per_unit": 1.286783999999999,
    "opened_at": "2026-12-23T09:23:17+09:00",
    "opened_ms": 1797985397160,
-   "last_check_ms": 1798646400000,
+   "last_check_ms": 1798675200000,
    "decision": "baseline:volume_surge"
+  },
+  "eth_jpy": {
+   "side": "long",
+   "qty": 0.3871,
+   "entry": 260099.985,
+   "entry_net": 260412.10498200002,
+   "stop": 234505.2,
+   "initial_stop": 234505.2,
+   "take_profit": 310899.6,
+   "risk_per_unit": 25594.784999999974,
+   "opened_at": "2026-12-31T09:23:42+09:00",
+   "opened_ms": 1798676622003,
+   "last_check_ms": 1798676622003,
+   "decision": "baseline:trend_cross"
   }
  },
- "peak": 1012531.955986252,
+ "peak": 1013897.029966252,
  "halted": false,
  "halted_at": null,
  "started_at": "2026-12-17T08:29:50+09:00",
  "start_equity": 1000000.0,
  "start_btc_price": 7136731.0,
- "fees_paid": 673.4029095678,
+ "fees_paid": 869.3094737598,
  "trades": [
   {
    "pair": "xlm_jpy",
@@ -75,6 +75,19 @@
    "opened_at": "2026-12-18T03:22:21+09:00",
    "closed_at": "2026-12-23T09:23:17+09:00",
    "why": "逆向きのシグナル",
+   "decision": "baseline:volume_surge"
+  },
+  {
+   "pair": "btc_jpy",
+   "side": "long",
+   "qty": 0.0092,
+   "entry": 7476576.42,
+   "exit": 8161404.2565,
+   "pnl": 6157,
+   "r_multiple": 0.62,
+   "opened_at": "2026-12-21T09:23:01+09:00",
+   "closed_at": "2026-12-31T09:23:42+09:00",
+   "why": "保有期限",
    "decision": "baseline:volume_surge"
   }
  ]

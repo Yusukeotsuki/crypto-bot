@@ -1,1 +1,18 @@
-[]
+[
+ {
+  "key": "trend_cross:eth_jpy:2026-12-30@2026-12-31T09",
+  "id": "trend_cross",
+  "label": "流れの転換",
+  "type": "ma_cross",
+  "pair": "eth_jpy",
+  "direction": "up",
+  "time": "2026-12-31T09:23:42+09:00",
+  "facts": {
+   "平均の日数": 50,
+   "平均の値": 257938.92,
+   "日足の終値": 258841.0
+  },
+  "holding": null,
+  "short_allowed": true
+ }
+]

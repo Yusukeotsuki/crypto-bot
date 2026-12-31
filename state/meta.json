@@ -6,12 +6,13 @@
   "trend_cross:ltc_jpy:2026-12-19": 1797728008018,
   "volume_surge:btc_jpy": 1797812581378,
   "trend_cross:ltc_jpy:2026-12-21": 1797898991897,
-  "volume_surge:sui_jpy": 1797991991283
+  "volume_surge:sui_jpy": 1797991991283,
+  "trend_cross:eth_jpy:2026-12-30": 1798676622003
  },
  "last_daily": "2026-12-31",
  "outlook_seen": [
   "2026-12-30T09:39:49+09:00",
-  32,
+  36,
   0
  ]
 }
