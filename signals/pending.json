@@ -1,1 +1,66 @@
-[]
+[
+ {
+  "key": "sharp_move:sol_jpy@2027-01-01T03",
+  "id": "sharp_move",
+  "label": "急騰・急落",
+  "type": "sharp_move",
+  "pair": "sol_jpy",
+  "direction": "down",
+  "time": "2027-01-01T03:39:42+09:00",
+  "facts": {
+   "時間": 4,
+   "値動き_pct": -5.05,
+   "普段の1日の値幅_pct": 4.57
+  },
+  "holding": null,
+  "short_allowed": true
+ },
+ {
+  "key": "sharp_move:ada_jpy@2027-01-01T03",
+  "id": "sharp_move",
+  "label": "急騰・急落",
+  "type": "sharp_move",
+  "pair": "ada_jpy",
+  "direction": "down",
+  "time": "2027-01-01T03:39:42+09:00",
+  "facts": {
+   "時間": 4,
+   "値動き_pct": -5.11,
+   "普段の1日の値幅_pct": 4.74
+  },
+  "holding": null,
+  "short_allowed": false
+ },
+ {
+  "key": "sharp_move:link_jpy@2027-01-01T03",
+  "id": "sharp_move",
+  "label": "急騰・急落",
+  "type": "sharp_move",
+  "pair": "link_jpy",
+  "direction": "down",
+  "time": "2027-01-01T03:39:42+09:00",
+  "facts": {
+   "時間": 4,
+   "値動き_pct": -4.98,
+   "普段の1日の値幅_pct": 4.76
+  },
+  "holding": null,
+  "short_allowed": false
+ },
+ {
+  "key": "sharp_move:sui_jpy@2027-01-01T03",
+  "id": "sharp_move",
+  "label": "急騰・急落",
+  "type": "sharp_move",
+  "pair": "sui_jpy",
+  "direction": "down",
+  "time": "2027-01-01T03:39:42+09:00",
+  "facts": {
+   "時間": 4,
+   "値動き_pct": -5.31,
+   "普段の1日の値幅_pct": 5.19
+  },
+  "holding": null,
+  "short_allowed": false
+ }
+]

@@ -7,9 +7,13 @@
   "volume_surge:btc_jpy": 1797812581378,
   "trend_cross:ltc_jpy:2026-12-21": 1797898991897,
   "volume_surge:sui_jpy": 1798713589335,
-  "trend_cross:eth_jpy:2026-12-30": 1798676622003
+  "trend_cross:eth_jpy:2026-12-30": 1798676622003,
+  "sharp_move:sol_jpy": 1798742382767,
+  "sharp_move:ada_jpy": 1798742382767,
+  "sharp_move:link_jpy": 1798742382767,
+  "sharp_move:sui_jpy": 1798742382767
  },
- "last_daily": "2026-12-31",
+ "last_daily": "2027-01-01",
  "outlook_seen": [
   "2026-12-31T09:36:18+09:00",
   36,
