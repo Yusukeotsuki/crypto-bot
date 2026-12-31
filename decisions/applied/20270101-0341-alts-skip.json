@@ -76,5 +76,28 @@
     "過去の判断": "急騰・急落のシグナルで売買した実績はまだなく、これまでのシグナルはすべて見送り。決済した取引がないので、良し悪しは判断できない。"
    }
   }
+ ],
+ "applied_at": "2027-01-01T03:41:54+09:00",
+ "result": [
+  {
+   "action": "skip",
+   "pair": "sol_jpy",
+   "status": "見送り（判断）"
+  },
+  {
+   "action": "skip",
+   "pair": "ada_jpy",
+   "status": "見送り（判断）"
+  },
+  {
+   "action": "skip",
+   "pair": "link_jpy",
+   "status": "見送り（判断）"
+  },
+  {
+   "action": "skip",
+   "pair": "sui_jpy",
+   "status": "見送り（判断）"
+  }
  ]
 }
