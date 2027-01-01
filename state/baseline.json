@@ -12,7 +12,7 @@
    "risk_per_unit": 1.286783999999999,
    "opened_at": "2026-12-23T09:23:17+09:00",
    "opened_ms": 1797985397160,
-   "last_check_ms": 1798790400000,
+   "last_check_ms": 1798822800000,
    "decision": "baseline:volume_surge"
   },
   "eth_jpy": {
@@ -26,11 +26,11 @@
    "risk_per_unit": 25594.784999999974,
    "opened_at": "2026-12-31T09:23:42+09:00",
    "opened_ms": 1798676622003,
-   "last_check_ms": 1798790400000,
+   "last_check_ms": 1798822800000,
    "decision": "baseline:trend_cross"
   }
  },
- "peak": 1015519.32259836,
+ "peak": 1015862.48505836,
  "halted": false,
  "halted_at": null,
  "started_at": "2026-12-17T08:29:50+09:00",
