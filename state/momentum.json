@@ -1,37 +1,37 @@
 {
  "started_at": "2026-12-17T13:45:16+09:00",
  "initial": 1000000.0,
- "last_bar": 1798588800000,
+ "last_bar": 1798675200000,
  "signals": {
   "btc_jpy": {
    "weight": 0.0,
    "on": false,
-   "ret28_pct": -14.4,
-   "day": "2026-12-30"
+   "ret28_pct": -5.43,
+   "day": "2026-12-31"
   },
   "xrp_jpy": {
    "weight": 0.0,
    "on": false,
-   "ret28_pct": -17.53,
-   "day": "2026-12-30"
+   "ret28_pct": -11.85,
+   "day": "2026-12-31"
   },
   "eth_jpy": {
    "weight": 0.0,
    "on": false,
-   "ret28_pct": -2.09,
-   "day": "2026-12-30"
+   "ret28_pct": 0.29,
+   "day": "2026-12-31"
   },
   "sol_jpy": {
    "weight": 0.0,
    "on": false,
-   "ret28_pct": -13.51,
-   "day": "2026-12-30"
+   "ret28_pct": -11.93,
+   "day": "2026-12-31"
   },
   "doge_jpy": {
    "weight": 0.0,
    "on": false,
-   "ret28_pct": -17.73,
-   "day": "2026-12-30"
+   "ret28_pct": -17.31,
+   "day": "2026-12-31"
   }
  },
  "trades": [],
