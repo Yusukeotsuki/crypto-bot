@@ -1,20 +1,6 @@
 {
- "cash": 1006149.7550793694,
+ "cash": 1013619.5503066626,
  "positions": {
-  "doge_jpy": {
-   "side": "short",
-   "qty": 7688.37,
-   "entry": 8.163916,
-   "entry_net": 8.1541193008,
-   "stop": 9.4507,
-   "initial_stop": 9.4507,
-   "take_profit": 5.602599999999999,
-   "risk_per_unit": 1.286783999999999,
-   "opened_at": "2026-12-23T09:23:17+09:00",
-   "opened_ms": 1797985397160,
-   "last_check_ms": 1798848000000,
-   "decision": "baseline:volume_surge"
-  },
   "eth_jpy": {
    "side": "short",
    "qty": 0.3691,
@@ -26,7 +12,7 @@
    "risk_per_unit": 26839.944500000012,
    "opened_at": "2027-01-02T09:23:05+09:00",
    "opened_ms": 1798849385352,
-   "last_check_ms": 1798849385352,
+   "last_check_ms": 1798866000000,
    "decision": "baseline:trend_cross"
   }
  },
@@ -36,7 +22,7 @@
  "started_at": "2026-12-17T08:29:50+09:00",
  "start_equity": 1000000.0,
  "start_btc_price": 7136731.0,
- "fees_paid": 1097.04375181872,
+ "fees_paid": 1162.922950984734,
  "trades": [
   {
    "pair": "xlm_jpy",
@@ -102,6 +88,19 @@
    "closed_at": "2027-01-02T09:23:05+09:00",
    "why": "逆向きのシグナル",
    "decision": "baseline:trend_cross"
+  },
+  {
+   "pair": "doge_jpy",
+   "side": "short",
+   "qty": 7688.37,
+   "entry": 8.163916,
+   "exit": 7.140568,
+   "pnl": 7470,
+   "r_multiple": 0.76,
+   "opened_at": "2026-12-23T09:23:17+09:00",
+   "closed_at": "2027-01-02T14:56:32+09:00",
+   "why": "保有期限",
+   "decision": "baseline:volume_surge"
   }
  ]
 }

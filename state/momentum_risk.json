@@ -14,7 +14,7 @@
      "risk_per_unit": 710818.7414999995,
      "opened_at": "2027-01-02T09:23:05+09:00",
      "opened_ms": 1798849385352,
-     "last_check_ms": 1798849385352,
+     "last_check_ms": 1798866000000,
      "decision": "momentum:28/5",
      "due": 1799280000000
     },
@@ -29,7 +29,7 @@
      "risk_per_unit": 26839.944999999978,
      "opened_at": "2027-01-02T09:23:05+09:00",
      "opened_ms": 1798849385352,
-     "last_check_ms": 1798849385352,
+     "last_check_ms": 1798866000000,
      "decision": "momentum:28/5",
      "due": 1799280000000
     }
@@ -95,7 +95,7 @@
  "started_at": "2026-12-17T15:57:08+09:00",
  "initial": 1000000,
  "peak": 1000000,
- "max_dd_pct": 0.00693615230986655,
+ "max_dd_pct": 0.022076942309867675,
  "halted_at": null,
  "last_day": 1798848000000,
  "latest": {
