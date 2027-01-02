@@ -1,15 +1,46 @@
 {
  "accounts": [
   {
-   "cash": 200000.0,
-   "positions": {},
+   "cash": 160952.23427690135,
+   "positions": {
+    "btc_jpy": {
+     "side": "long",
+     "qty": 0.0027,
+     "entry": 7663512.841499999,
+     "entry_net": 7671176.354341499,
+     "stop": 6952694.1,
+     "initial_stop": 6952694.1,
+     "take_profit": null,
+     "risk_per_unit": 710818.7414999995,
+     "opened_at": "2027-01-02T09:23:05+09:00",
+     "opened_ms": 1798849385352,
+     "last_check_ms": 1798849385352,
+     "decision": "momentum:28/5",
+     "due": 1799280000000
+    },
+    "eth_jpy": {
+     "side": "long",
+     "qty": 0.0729,
+     "entry": 251215.54499999998,
+     "entry_net": 251517.003654,
+     "stop": 224375.6,
+     "initial_stop": 224375.6,
+     "take_profit": null,
+     "risk_per_unit": 26839.944999999978,
+     "opened_at": "2027-01-02T09:23:05+09:00",
+     "opened_ms": 1798849385352,
+     "last_check_ms": 1798849385352,
+     "decision": "momentum:28/5",
+     "due": 1799280000000
+    }
+   },
    "peak": 200000.0,
    "halted": false,
    "halted_at": null,
    "started_at": "2026-12-17T15:57:08+09:00",
    "start_equity": 200000.0,
    "start_btc_price": null,
-   "fees_paid": 0.0,
+   "fees_paid": 42.66782054865,
    "trades": []
   },
   {
@@ -64,23 +95,23 @@
  "started_at": "2026-12-17T15:57:08+09:00",
  "initial": 1000000,
  "peak": 1000000,
- "max_dd_pct": 0.0,
+ "max_dd_pct": 0.00693615230986655,
  "halted_at": null,
- "last_day": 1798761600000,
+ "last_day": 1798848000000,
  "latest": {
   "btc_jpy": {
-   "long": false,
-   "below": 129,
-   "return_pct": -5.4327,
-   "action": "現金"
+   "long": true,
+   "below": 256,
+   "return_pct": 5.4865,
+   "action": "買い"
   },
   "eth_jpy": {
-   "long": false,
-   "below": 191,
-   "return_pct": 0.2948,
-   "action": "現金"
+   "long": true,
+   "below": 300,
+   "return_pct": 10.9631,
+   "action": "買い"
   }
  },
- "checks": 32,
+ "checks": 34,
  "missing": 0
 }

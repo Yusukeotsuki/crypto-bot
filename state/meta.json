@@ -11,12 +11,13 @@
   "sharp_move:sol_jpy": 1798742382767,
   "sharp_move:ada_jpy": 1798742382767,
   "sharp_move:link_jpy": 1798742382767,
-  "sharp_move:sui_jpy": 1798742382767
+  "sharp_move:sui_jpy": 1798742382767,
+  "trend_cross:eth_jpy:2027-01-01": 1798849385352
  },
  "last_daily": "2027-01-02",
  "outlook_seen": [
   "2027-01-01T09:35:25+09:00",
-  40,
+  44,
   0
  ]
 }

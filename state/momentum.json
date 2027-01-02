@@ -1,44 +1,61 @@
 {
  "started_at": "2026-12-17T13:45:16+09:00",
  "initial": 1000000.0,
- "last_bar": 1798675200000,
+ "last_bar": 1798761600000,
  "signals": {
   "btc_jpy": {
-   "weight": 0.0,
-   "on": false,
-   "ret28_pct": -5.43,
-   "day": "2026-12-31"
+   "weight": 0.2,
+   "on": true,
+   "ret28_pct": 5.49,
+   "day": "2027-01-01"
   },
   "xrp_jpy": {
    "weight": 0.0,
    "on": false,
-   "ret28_pct": -11.85,
-   "day": "2026-12-31"
+   "ret28_pct": 0.39,
+   "day": "2027-01-01"
   },
   "eth_jpy": {
-   "weight": 0.0,
-   "on": false,
-   "ret28_pct": 0.29,
-   "day": "2026-12-31"
+   "weight": 0.2,
+   "on": true,
+   "ret28_pct": 10.96,
+   "day": "2027-01-01"
   },
   "sol_jpy": {
    "weight": 0.0,
    "on": false,
-   "ret28_pct": -11.93,
-   "day": "2026-12-31"
+   "ret28_pct": 2.88,
+   "day": "2027-01-01"
   },
   "doge_jpy": {
    "weight": 0.0,
    "on": false,
-   "ret28_pct": -17.31,
-   "day": "2026-12-31"
+   "ret28_pct": -5.59,
+   "day": "2027-01-01"
   }
  },
- "trades": [],
+ "trades": [
+  {
+   "time": "2027-01-02T09:23:05+09:00",
+   "pair": "btc_jpy",
+   "side": "買い",
+   "qty": 0.005219538458054009,
+   "price": 7663512.8415,
+   "weight": 0.2
+  },
+  {
+   "time": "2027-01-02T09:23:05+09:00",
+   "pair": "eth_jpy",
+   "side": "買い",
+   "qty": 0.15922581542475805,
+   "price": 251215.545,
+   "weight": 0.2
+  }
+ ],
  "pairs": {
   "btc_jpy": {
-   "cash": 200000.0,
-   "units": 0.0,
+   "cash": 159960.0,
+   "units": 0.005219538458054009,
    "start_cash": 200000.0,
    "start_price": 7307739.0
   },
@@ -49,8 +66,8 @@
    "start_price": 120.788
   },
   "eth_jpy": {
-   "cash": 200000.0,
-   "units": 0.0,
+   "cash": 159952.0,
+   "units": 0.15922581542475805,
    "start_cash": 200000.0,
    "start_price": 226803.0
   },
